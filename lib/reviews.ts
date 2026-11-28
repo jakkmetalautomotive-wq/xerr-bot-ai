@@ -98,6 +98,8 @@ export function toReviewPhotos(files: DriveFile[], tags: Record<string, Tag> = T
 // ---------- ดึงรายชื่อรูปจาก Drive (ผ่าน Apps Script) + จำไว้ ----------
 const CACHE_KEY = "reviews:v1";
 const FRESH_MS = 30 * 60_000;
+// รายชื่อเก่าเก็บไว้นาน: Apps Script อ่านโฟลเดอร์ครั้งแรกช้ากว่าที่บอทรอ → ถ้ารายชื่อหมดอายุ บอทจะไม่มีรูปส่งเลย (เคยหายหมดเมื่อ 28 พ.ย. หลังเก็บไว้แค่ 7 วัน)
+const STALE_SECONDS = 90 * 24 * 60 * 60;
 let memo: { at: number; files: DriveFile[] } | null = null;
 
 // มีรายชื่อเก่า → รอ Drive แค่ 8 วิ ไม่ทันก็ใช้ของเก่า (Apps Script อ่านเสร็จแล้วจำไว้ให้ครั้งหน้าเร็ว) · ไม่มีเลย → รอได้ 25 วิ
@@ -116,7 +118,7 @@ export async function loadReviewFiles(state: StateStore, fetchList: (timeoutMs: 
   const files = await fetchList(memo ? 8_000 : 25_000).catch(() => null);
   if (files?.length) {
     memo = { at: now, files };
-    await state.set(CACHE_KEY, JSON.stringify(memo), 7 * 24 * 60 * 60).catch(() => {});
+    await state.set(CACHE_KEY, JSON.stringify(memo), STALE_SECONDS).catch(() => {});
     return files;
   }
   return memo?.files ?? []; // Drive/Apps Script ล่ม → ใช้รายชื่อเก่าไปก่อน
