@@ -7,9 +7,9 @@
 
 | เรื่อง | สถานะ |
 |---|---|
-| โค้ด + เทสต์ (ไม่ยิง LINE จริง) | ✅ เสร็จในเครื่อง เทสต์ 17 ข้อของส่วนนี้ผ่าน (ทั้ง repo 143 ข้อ) |
-| ขึ้น production (Vercel) | ❌ **ยังไม่ได้ commit / push** รอจักรอนุมัติ |
-| ตั้งค่า env ใน Vercel | ❌ ยังไม่ได้ตั้ง (จักรตั้งเองใน Vercel ห้ามส่งค่าในแชท) |
+| โค้ด + เทสต์ (ไม่ยิง LINE จริง) | ✅ เทสต์ 17 ข้อของส่วนนี้ผ่าน (ทั้ง repo 143 ข้อ) |
+| ขึ้น production (Vercel) | ✅ commit `56e2fd6` deploy สำเร็จ 29 พ.ย. 2026 · `https://xerr-bot-ai.vercel.app/api/content-notify/{status,preview,send}` |
+| ตั้งค่า env ใน Vercel | ❌ **ยังไม่ครบ** · เช็คจริงหลัง deploy: ทั้ง 3 endpoint ตอบ `503 not_configured` = ยังไม่มี `CONTENT_NOTIFY_SECRET` ที่ใช้ได้ · `CONTENT_NOTIFY_ALLOWED_ORIGIN` เช็คจากภายนอกไม่ได้จนกว่าจะมีกุญแจ (ดู `configured.allowedOrigin` ใน status) |
 | ส่งจริง | ❌ **ปิด** (ค่าเริ่มต้น) · เปิดได้หลังจักรดูข้อความกับปลายทางใน preview แล้วอนุมัติ |
 | ส่งตามตาราง (schedule) | ❌ ไม่มี และจะไม่ทำจนกว่าจักรกำหนด |
 | ขอบเขตรอบนี้ | ข้อ 1–5 ของคำขอ: status / preview / send สำหรับ `report_ready`, `review_required` |
@@ -187,8 +187,27 @@ Payload เหมือน preview ส่งเป็นข้อความต
 
 ใช้ของเดิมที่ตั้งไว้แล้ว: `ADMIN_LINE_USER_ID` (ผู้รับ = จักร), `LINE_CHANNEL_ACCESS_TOKEN`, Upstash Redis (`KV_REST_API_URL` / `KV_REST_API_TOKEN`)
 
+## จักรตั้งค่าเอง (ไม่ต้องแก้ token เดิม · ห้ามวางค่าในแชทหรือไฟล์)
+
+**ก. สร้างกุญแจ** ในเครื่องจักร เปิด PowerShell แล้ววางคำสั่งนี้ กุญแจ 64 ตัวจะถูกคัดลอกเข้าคลิปบอร์ดเลย ไม่แสดงบนจอ
+```powershell
+$b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); -join ($b | ForEach-Object { $_.ToString('x2') }) | Set-Clipboard
+```
+
+**ข. ใส่ใน Vercel** (โปรเจกต์ xerr-bot-ai › Settings › Environment Variables › Add)
+1. `CONTENT_NOTIFY_SECRET` = วางจากคลิปบอร์ด · เลือก Production · Sensitive
+2. `CONTENT_NOTIFY_ALLOWED_ORIGIN` = ที่อยู่เว็บ Content System แบบ `https://ชื่อโดเมน` (ไม่มี path ไม่มี / ท้าย) · ถามห้อง Content System ได้ถ้าไม่แน่ใจ
+3. **ไม่ต้องเพิ่ม** `CONTENT_NOTIFY_SEND_MODE` (ไม่มี = ส่งจริงปิด)
+4. Deployments › อันล่าสุด › ⋯ › Redeploy
+
+**ค. ใส่กุญแจเดียวกันฝั่ง Content System** ในที่เก็บค่าลับของ runtime (ไม่ใช่ไฟล์ในโค้ด) ตามวิธีของห้อง Content System แล้วล้างคลิปบอร์ด
+
+**ง. เช็คว่าติดแล้ว** เปิด `https://xerr-bot-ai.vercel.app/api/content-notify/status` ในเบราว์เซอร์
+- `not_configured` = กุญแจยังไม่ติด (ยังไม่ Redeploy / สั้นกว่า 32 ตัว / ซ้ำกับกุญแจอื่น)
+- `invalid_signature` = **กุญแจติดแล้ว** (เบราว์เซอร์ไม่มีลายเซ็นจึงถูกปฏิเสธ ถูกต้อง) → ให้ Content System เรียก status ด้วยลายเซ็น ต้องได้ `configured.all: true` และ `enabled: false`
+
 ## ขั้นเปิดใช้ (ทำทีละขั้น ต้องได้อนุมัติจากจักรก่อนข้อ 4)
-1. จักรอนุมัติ commit + push → Vercel deploy (ส่งจริงยังปิด)
+1. ✅ commit + push → Vercel deploy (ส่งจริงยังปิด) — `56e2fd6`
 2. จักรตั้ง `CONTENT_NOTIFY_SECRET` + `CONTENT_NOTIFY_ALLOWED_ORIGIN` ใน Vercel และใน Content System → Redeploy
 3. Content System เรียก `status` (ต้องได้ `configured.all: true`, `enabled: false`) แล้วเรียก `preview` ให้จักรดูข้อความกับปลายทาง
 4. จักรอนุมัติ → ตั้ง `CONTENT_NOTIFY_SEND_MODE=on` → Redeploy → ส่งทดสอบ 1 ข้อความ แล้วจักรยืนยันว่าเข้า LINE จริง
