@@ -45,7 +45,7 @@ export const PRODUCT_TAB = "สินค้าและราคา";
 export const CLIP_COLUMN = "คลิปวิธีติดตั้ง";
 export const REVIEW_COLUMN = "ลิงก์รีวิว";
 const PRODUCT_ROWS: { code: string; name: string; image: string; install: string; clip: string; review?: string }[] = [
-  { code: "acrylic-ss", name: "อะคริลิค", image: "cat-acrylic.png", install: "ต้องลอกฟิล์มกันรอยสีน้ำตาลก่อนติดตั้ง", clip: "https://www.youtube.com/shorts/TAfBgMMPaLo", review: "https://canva.link/cm14wzc6vnbed6p" },
+  { code: "acrylic-ss", name: "อะคริลิค", image: "cat-acrylic.png", install: "ต้องลอกฟิล์มกันรอยสีน้ำตาลก่อนติดตั้ง", clip: "https://www.youtube.com/shorts/E93c_P1DghM", review: "https://canva.link/cm14wzc6vnbed6p" },
   { code: "stainless", name: "สแตนเลส", image: "cat-stainless.png", install: "ทั้งแบบมีและไม่มีแผ่นอะคริลิคใส", clip: "https://www.youtube.com/shorts/gPLZ3Q1U3cM", review: "https://canva.link/ve2f6ufpe1z3dx9" },
   { code: "steel", name: "เหล็กพ่นสี", image: "cat-steel.png", install: "ทั้งแบบมีและไม่มีแผ่นอะคริลิคใส", clip: "https://www.youtube.com/shorts/4T8q5ub69XM", review: "https://canva.link/pny4wokozswx4dq" },
   { code: "abs", name: "พลาสติก ABS", image: "cat-abs.png", install: "ใส่ไม่ลงให้กดไล่จากล่างขึ้นบน", clip: "https://www.youtube.com/shorts/YbnSyMiTUYE", review: "https://canva.link/2sz7a5wfwb41g3n" },

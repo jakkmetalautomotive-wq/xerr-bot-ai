@@ -201,7 +201,7 @@ test("ปุ่มเมนู 🔧 วิธีติดตั้ง → กา
   ]);
   assert.ok(bubbles.every((b: any) => b.footer.contents[0].action.type === "uri" && /^https:\/\/www\.youtube\.com\/shorts\//.test(b.footer.contents[0].action.uri)));
   assert.ok(bubbles.every((b: any) => b.footer.contents[0].action.label.length <= 20));
-  assert.equal(bubbles[0].footer.contents[0].action.uri, "https://www.youtube.com/shorts/TAfBgMMPaLo");
+  assert.equal(bubbles[0].footer.contents[0].action.uri, "https://www.youtube.com/shorts/E93c_P1DghM");
   assert.equal(bubbles[4].hero.url, "https://i.ytimg.com/vi/9_rTKGa4n7U/hqdefault.jpg");
 });
 
