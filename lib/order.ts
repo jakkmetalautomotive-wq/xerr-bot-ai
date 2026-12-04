@@ -33,7 +33,7 @@ export function productLabel(product: string): string {
   return product.startsWith("กรอบป้าย") ? product : `กรอบป้าย${product}`;
 }
 
-// สั่งเฉพาะกรอบป้ายภาษี → ค่าส่ง 15 และไม่ชวนซื้อป้ายภาษีเพิ่ม
+// สั่งเฉพาะกรอบป้ายภาษี → ค่าส่ง 15 (มอเตอร์ไซค์ส่งฟรี) และไม่ชวนซื้อป้ายภาษีเพิ่ม
 export const isTaxOnly = (product: string) => product.includes("ป้ายภาษี");
 
 // ราคา = ราคาเดียวของแบบที่เลือกตัวท้ายสุด (เช่น ขนาด "สั้น-ยาว 419.-")
@@ -52,7 +52,7 @@ export function priceOrder(sets: ImageSet[], draft: OrderDraft): PricedOrder | n
   const taxOnly = isTaxOnly(draft.product);
   const tax = draft.tax && !taxOnly;
   const taxPrice = tax ? TAX_CAR.price : 0;
-  const shipping = taxOnly ? SHIPPING.taxOnly : tax ? SHIPPING.freeWithTaxCar : SHIPPING.default;
+  const shipping = taxOnly ? (draft.picks.includes("มอเตอร์ไซค์") ? SHIPPING.taxMoto : SHIPPING.taxOnly) : tax ? SHIPPING.freeWithTaxCar : SHIPPING.default;
   draft = { ...draft, tax };
   return { ...draft, productLabel: productLabel(draft.product), base, taxPrice, shipping, total: base + taxPrice + shipping };
 }

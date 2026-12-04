@@ -498,7 +498,7 @@ export function priceListText(category: ImageSet): string {
     "💰 ราคาสั่งตรงทาง LINE (1 ชุด = หน้า + หลัง)",
     ...category.items.map((i) => `🔺 ${productLabel(i.name)}  ${i.price}`),
     "",
-    `🚚 ค่าส่ง SPX ${SHIPPING.default}.- · ซื้อคู่${TAX_CAR.name} ส่งฟรี · สั่งป้ายภาษีอย่างเดียว ค่าส่ง ${SHIPPING.taxOnly}.-`,
+    `🚚 ค่าส่ง SPX ${SHIPPING.default}.- · ซื้อคู่${TAX_CAR.name} ส่งฟรี · ป้ายภาษีรถยนต์อย่างเดียว ค่าส่ง ${SHIPPING.taxOnly}.- · ป้ายภาษีมอเตอร์ไซค์ ส่งฟรี`,
     "กด \"🛒 สั่งซื้อ\" เพื่อเลือกแบบได้เลยครับ 😊",
   ].join("\n");
 }

@@ -161,18 +161,18 @@ test("กดการ์ดไร้ขอบ (ไม่มีตัวเลื
   assert.match(orderSummaryText(o, "", false), /🔺 กรอบป้ายไร้ขอบ  199\.-/);
 });
 
-test("ป้ายภาษีอย่างเดียว: มอเตอร์ไซค์ → สรุปยอดเลย ไม่ชวนซื้อเพิ่ม · ค่าส่ง 15", async () => {
+test("ป้ายภาษีอย่างเดียว: มอเตอร์ไซค์ 140.- ส่งฟรี → สรุปยอดเลย ไม่ชวนซื้อเพิ่ม", async () => {
   const { line, sent } = fakeLine();
   await handleEvent(msgEvent(pick("กรอบป้ายภาษี พรบ. ขั้น 1 เลือกประเภทรถ", "มอเตอร์ไซค์")), {
     line, getImageSets: async () => sampleSets(), ask: noAsk, liffId: "1234-abcd", paymentInfo: "🏦 KTB : 000", orderSecret: "secret",
   });
   const [summary, button] = sent[0].texts;
-  assert.match(summary, /🔺 กรอบป้ายภาษี พรบ\.: มอเตอร์ไซค์  129\.-/);
-  assert.match(summary, /ค่าส่ง SPX: 15\.-/);
-  assert.match(summary, /ยอดชำระ 144\.-/);
+  assert.match(summary, /🔺 กรอบป้ายภาษี พรบ\.: มอเตอร์ไซค์  140\.-/);
+  assert.match(summary, /ค่าส่ง SPX: ฟรี/);
+  assert.match(summary, /ยอดชำระ 140\.-/);
   assert.doesNotMatch(summary, /เพิ่มกรอบป้ายภาษี/);
   const order = verifyOrder(decodeURIComponent(button.contents.body.contents[2].action.uri.split("?o=")[1]), "secret")!;
-  assert.deepEqual([order.product, order.tax, order.total], ["กรอบป้ายภาษี พรบ.", false, 144]);
+  assert.deepEqual([order.product, order.tax, order.total], ["กรอบป้ายภาษี พรบ.", false, 140]);
   // ปุ่ม "เพิ่มป้ายภาษี" กับออเดอร์ป้ายภาษีเอง → ไม่บวกซ้ำ
   assert.equal(priceOrder(sampleSets(), { code: "x", product: "กรอบป้ายภาษี พรบ.", picks: ["รถยนต์"], tax: true })!.total, 84);
 });
@@ -182,7 +182,7 @@ test("ปุ่มเมนู 💰 ราคา → รายการราค
   await handleEvent(msgEvent(MENU.price), { line: a.line, getImageSets: async () => sampleSets(), ask: noAsk });
   const msg = a.sent[0].texts[0];
   assert.match(msg.text, /กรอบป้ายอะคริลิค  399\.- \/ 419\.-/);
-  assert.match(msg.text, /กรอบป้ายภาษี พรบ\.  69\.- \/ 129\.-/);
+  assert.match(msg.text, /กรอบป้ายภาษี พรบ\.  69\.- \/ 140\.-/);
   assert.match(msg.text, /ค่าส่ง SPX 30\.-/);
   assert.equal(msg.quickReply.items[0].action.text, MENU.order);
   const b = fakeLine();

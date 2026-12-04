@@ -9,8 +9,10 @@ export const SHOP = {
 };
 
 // ค่าส่ง + ราคาป้ายภาษี (ตามใบประหน้า 2026 ที่จักรยืนยัน) — ใช้คิดยอดออเดอร์ด้วยโค้ด
-export const SHIPPING = { default: 30, freeWithTaxCar: 0, taxOnly: 15 };
+export const SHIPPING = { default: 30, freeWithTaxCar: 0, taxOnly: 15, taxMoto: 0 };
 export const TAX_CAR = { name: "กรอบป้ายภาษี พรบ. รถยนต์", price: 69 };
+// โปรมอเตอร์ไซค์ 140.- ส่งฟรี (จักรตั้ง 4 ธ.ค. 2026)
+export const TAX_MOTO = { name: "กรอบป้ายภาษี พรบ. มอเตอร์ไซค์", price: 140 };
 
 // ข้อ 3: ถามเรื่องที่ไม่มีใน FAQ → ข้อความนี้ + แจ้งแอดมิน
 export const DEFAULT_REPLY = "ขอบคุณที่สอบถามครับ 🙏 เรื่องนี้ขอให้แอดมินตรวจสอบให้ก่อนนะครับ";
@@ -63,6 +65,7 @@ export function promoText(): string {
   return `🎉 โปรโมชั่นสั่งตรงทาง LINE
 🔺 ราคาพิเศษ สั่งตรงกับร้าน ลดสูงสุด 40%
 🚚 ซื้อกรอบป้ายทะเบียน + ${TAX_CAR.name} ${TAX_CAR.price}.- ส่งฟรีทั้งออเดอร์ (ปกติค่าส่ง ${SHIPPING.default}.-)
+🏍️ ${TAX_MOTO.name} ${TAX_MOTO.price}.- ส่งฟรี
 📸 ส่งรูปก่อน-หลังติดตั้ง หรือคลิปสั้น ๆ มาอวดแอดมิน รับส่วนลด 50.- ใช้ออเดอร์ถัดไป
 
 กด "🛒 สั่งซื้อ" เพื่อเลือกแบบได้เลยครับ 😊`;
