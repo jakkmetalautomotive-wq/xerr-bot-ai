@@ -20,10 +20,10 @@ export async function GET(req: Request) {
 
   const summary = await fetchWeeklySummary();
   if (!summary) {
-    await line.push(adminId, ["📊 สรุปยอดขายสัปดาห์นี้ดึงจากชีทออเดอร์ไม่ได้ครับ — เช็ค ORDER_LOG_URL / ORDER_LOG_SECRET และเวอร์ชันของ Apps Script (ต้องมีคำสั่ง summary)"]).catch(() => {});
+    await line.push(adminId, ["📊 สรุปยอดขายสัปดาห์นี้ดึงจากชีทออเดอร์ไม่ได้ครับ — เช็ค ORDER_LOG_URL / ORDER_LOG_SECRET และเวอร์ชันของ Apps Script (ต้องมีคำสั่ง summary)"], true).catch(() => {});
     return Response.json({ ok: false, error: "ดึงสรุปจากชีทไม่ได้" }, { status: 502 });
   }
   const text = weeklyReportText(summary);
-  await line.push(adminId, [text]);
+  await line.push(adminId, [text], true); // รายงานส่งเงียบ — เสียงเก็บไว้ให้สลิปเข้า
   return Response.json({ ok: true, sent: true, paidCount: summary.paidCount, paidTotal: summary.paidTotal });
 }

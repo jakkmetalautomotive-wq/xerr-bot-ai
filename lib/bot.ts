@@ -26,7 +26,7 @@ export type OutMessage = string | FlexOut | { type: string; [key: string]: unkno
 // สิ่งที่บอทต้องใช้จาก LINE (ทำเป็น interface เพื่อสลับเป็นตัวปลอมตอนทดสอบ)
 export interface LinePort {
   reply(replyToken: string, messages: OutMessage[]): Promise<void>;
-  push(to: string, messages: OutMessage[]): Promise<void>;
+  push(to: string, messages: OutMessage[], silent?: boolean): Promise<void>;
   showLoading(userId: string): Promise<void>;
   displayName(userId: string): Promise<string>;
 }

@@ -364,7 +364,8 @@ export async function notifySend(c: NotifyConfig, raw: string, timestamp: string
           redirect: "error",
           signal: AbortSignal.timeout(7_000),
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${c.token}`, "X-Line-Retry-Key": retryKey(c.recipient, p.eventId) },
-          body: JSON.stringify({ to: c.recipient, messages: [{ type: "text", text: buildText(p) }] }),
+          // รายงานส่งแบบเงียบ: เสียงแจ้งเตือนเก็บไว้ให้ "สลิปเข้า" อย่างเดียว (จักรขอ 11 ธ.ค. 2026)
+          body: JSON.stringify({ to: c.recipient, notificationDisabled: true, messages: [{ type: "text", text: buildText(p) }] }),
         });
         lineStatus = r.status;
         if (r.status === 200) state = "sent";

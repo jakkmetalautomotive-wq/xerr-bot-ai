@@ -19,8 +19,8 @@ export const line: LinePort = {
   async reply(replyToken, msgs) {
     await lineClient().replyMessage({ replyToken, messages: toMessages(msgs) });
   },
-  async push(to, msgs) {
-    await lineClient().pushMessage({ to, messages: toMessages(msgs) });
+  async push(to, msgs, silent = false) {
+    await lineClient().pushMessage({ to, messages: toMessages(msgs), notificationDisabled: silent });
   },
   async showLoading(userId) {
     await lineClient().showLoadingAnimation({ chatId: userId, loadingSeconds: 20 });

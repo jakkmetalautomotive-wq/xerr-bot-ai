@@ -121,6 +121,7 @@ test("send: ส่งถึงผู้รับฝั่ง server ครั้
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://api.line.me/v2/bot/message/push");
   const body = JSON.parse(String(calls[0].init.body));
+  assert.equal(body.notificationDisabled, true); // รายงานส่งเงียบ เสียงเก็บไว้ให้สลิปเข้า
   assert.equal(body.to, ADMIN);
   assert.equal(body.messages[0].type, "text");
   assert.equal((calls[0].init.headers as any)["X-Line-Retry-Key"], retryKey(ADMIN, "report-2026-11-w4"));
