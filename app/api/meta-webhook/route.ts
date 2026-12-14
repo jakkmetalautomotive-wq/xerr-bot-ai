@@ -6,6 +6,7 @@ import { handleEvent, MUTE_SECONDS, type LinePort } from "@/lib/bot.ts";
 import { line, paymentInfo } from "@/lib/line.ts";
 import { metaPort, routedPort, toLineEvents, verifyMetaSignature, type MetaWebhookBody } from "@/lib/meta.ts";
 import { defaultState } from "@/lib/state.ts";
+import { review } from "@/lib/review.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,9 @@ export async function POST(req: Request) {
     return new Response("bad request", { status: 400 });
   }
 
+  if ((process.env.REVIEW_ADMIN_KEY || "").length >= 32) {
+    await review.capture(parsed).catch(() => {});
+  }
   const events = toLineEvents(parsed);
   await note("meta:last", { at: new Date().toISOString(), object: parsed.object ?? "", events: events.length, pages: (parsed.entry ?? []).map((e) => e.id) });
 
