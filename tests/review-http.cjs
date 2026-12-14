@@ -1,4 +1,4 @@
-// Run after next build in an isolated local process.
+﻿// Run after next build in an isolated local process.
 const http=require('node:http'),assert=require('node:assert/strict'),crypto=require('node:crypto')
 const next=require('next')
 const key=()=>crypto.randomBytes(32).toString('hex')
@@ -9,6 +9,7 @@ global.fetch=async(url,init={})=>{
  if(u.hostname==='127.0.0.1')return real(url,init)
  if(u.hostname==='mock.invalid'){
   const [op,k,v,...args]=JSON.parse(init.body)
+  if(op==='DEL')return Response.json({result:Number(db.delete(k))})
   if(op==='GET')return Response.json({result:db.get(k)||null})
   if(args.includes('NX')&&db.has(k))return Response.json({result:null})
   db.set(k,v);return Response.json({result:'OK'})
@@ -30,6 +31,22 @@ global.fetch=async(url,init={})=>{
   assert.equal((await post('open','','')).status,403)
   const s=await (await post('open')).json()
   assert.equal(s.state,'Waiting')
+  assert.match(await (await fetch(url+'/')).text(),/Reviewer sign-in/)
+  const invitation=await (await post('issue')).json()
+  const guest=invitation.code
+  assert.ok(guest && ![...db.values()].includes(guest))
+  assert.equal((await post('issue','',guest)).status,403)
+  assert.equal((await post('revoke','',guest)).status,403)
+  const session=await (await post('order','',guest)).json()
+  assert.equal((await post('watch',session.id,guest)).status,200)
+  assert.equal((await post('read',s.id,guest)).status,403)
+  const replacement=await (await post('issue')).json()
+  assert.equal((await post('watch',session.id,guest)).status,403)
+  assert.equal((await post('watch',session.id,replacement.code)).status,403)
+  assert.equal((await post('open','',replacement.code)).status,200)
+  assert.equal((await post('revoke')).status,200)
+  assert.equal((await post('open','',replacement.code)).status,403)
+  console.log('PASS issue, scope, order, rotation, revocation')
   const body=JSON.stringify({object:'page',entry:[{id:page,messaging:[{sender:{id:'123456'},recipient:{id:page},message:{text:s.question}}]}]})
   const hook=signature=>fetch(url+'/api/meta-webhook',{method:'POST',body,headers:{'x-hub-signature-256':signature}})
   assert.equal((await hook('invalid')).status,401)

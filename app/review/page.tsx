@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 import {useEffect,useRef,useState} from 'react'
 type Session={id:string;question:string;reply:string;received?:number;attempted?:number;state:string;expires:number}
 const stamp=(n?:number)=>n?new Date(n).toISOString().slice(11,19)+' UTC':''
@@ -9,7 +9,7 @@ export default function Console(){
  async function run(op:string){
   if(lock.current)return
   lock.current=true
-  if(op!=='read')wait(true)
+  if(op!=='read' && op!=='watch')wait(true)
   try{
    const r=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json','x-review-key':key.current},body:JSON.stringify({op,selected,id:s?.id})})
    const data=await r.json()
@@ -40,11 +40,11 @@ export default function Console(){
  `}</style>
  <header><h1>Jakk Chatbot</h1><b>MESSENGER / PAGE REPLIES</b></header>
  {!s?<form onSubmit={e=>{e.preventDefault();run(orders?'order':'open')}}><article>
- <label>Administrator access<input type="password" autoComplete="off" required onChange={e=>key.current=e.target.value}/></label>
+ <p>Use the private code supplied for this review. Open Messenger in a separate tab and send the exact prompt shown after sign-in.</p><label>Reviewer code or administrator key<input type="password" autoComplete="off" required onChange={e=>key.current=e.target.value}/></label>
  <label>Facebook Page<select required value={selected} onChange={e=>select(e.target.value)}><option value="">Select a connected Page</option><option value="467028736654467">XERR Autoteam · 467028736654467</option></select></label>
  <label>Workflow<select value={orders?'order':'manual'} onChange={e=>mode(e.target.value==='order')}><option value="order">Automatic product cards and checkout</option><option value="manual">Single operator reply</option></select></label>
  <button disabled={busy}>Verify Page and start</button></article></form>:<>
- <header><strong>XERR Autoteam · {selected}</strong><time>Expires {stamp(s.expires)}</time></header>
+ <a href="/review" style={{color:"#84bbff"}}>Start another session</a><header><strong>XERR Autoteam · {selected}</strong><time>Expires {stamp(s.expires)}</time></header>
  {orders?<article><header><b>ORDER ACTIVITY</b><time>Live · latest first</time></header>
  {!(s as any).rows.length&&<><p>Send this from the test account in Messenger</p><p>{s.question}</p></>}
  {(s as any).rows.slice(-6).reverse().map((row:any,i:number)=><div key={i} style={{borderTop:'1px solid #41566d',padding:'8px 0',opacity:i<3?1:.75}}><header><b style={{color:row.side==='Messenger'?'#84bbff':'#76e3c8'}}>{row.side}</b><time>{stamp(row.time)}</time></header><div style={{fontSize:17}}>{row.detail}</div></div>)}
