@@ -46,7 +46,7 @@ export function messengerProductPhoto(choice: string): string | undefined {
   const group = choosingColour ? "01-Colour" : acrylicSteps[set]?.[item];
   const colour = choosingColour ? item : picked.split(",")[0].trim();
   if (group && Object.hasOwn(colours, colour)) {
-    const revision = colours[colour] === "6-Grey-Plain" ? "?v=2" : "";
+    const revision = ["5-Grey-Edge", "6-Grey-Plain"].includes(colours[colour]) ? "?v=3" : "";
     return `${root}/Acrylic/${group}/${colours[colour]}.png${revision}`;
   }
 }
