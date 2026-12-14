@@ -5,6 +5,7 @@
 import crypto from "node:crypto";
 import type { webhook } from "@line/bot-sdk";
 import type { LinePort, OutMessage } from "./bot.ts";
+import { messengerProductPhoto } from "./messenger-product-photo.ts";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 export const BOT_METADATA = "xerr-bot"; // แปะกับข้อความที่บอทส่ง → echo ที่ไม่มีป้ายนี้ = แอดมินตอบเองจากกล่องข้อความ
@@ -160,13 +161,15 @@ function cardsMessage(cards: MetaCard[]): MetaMessage[] {
   return out;
 }
 
-function toCard(parts: ReturnType<typeof bubbleParts>): MetaCard {
+function toCard(parts: ReturnType<typeof bubbleParts>, messenger = false): MetaCard {
   const [title = "XERR AUTOTEAM", ...rest] = parts.texts.map(forMeta);
   const buttons = parts.actions.map(toButton).filter((b): b is MetaButton => b !== null).slice(0, 3);
+  const choice = parts.actions.find((action) => action.type === "message")?.text;
+  if (messenger && choice) parts = { ...parts, image: messengerProductPhoto(choice) ?? parts.image };
   return { title: cut(title, 80), ...(rest.length ? { subtitle: cut(rest.join(" · "), 80) } : {}), ...(parts.image ? { image_url: parts.image } : {}), ...(buttons.length ? { buttons } : {}) };
 }
 
-export function toMetaMessages(messages: OutMessage[]): MetaMessage[] {
+export function toMetaMessages(messages: OutMessage[], messenger = false): MetaMessage[] {
   const out: MetaMessage[] = [];
   for (const m of messages) {
     if (typeof m === "string") {
@@ -183,7 +186,7 @@ export function toMetaMessages(messages: OutMessage[]): MetaMessage[] {
       const bubbles = msg.contents.type === "carousel" && Array.isArray(msg.contents.contents) ? (msg.contents.contents as Node[]) : [msg.contents];
       const parts = bubbles.map(bubbleParts);
       if (msg.contents.type === "carousel" || parts[0]?.image) {
-        out.push(...cardsMessage(parts.map(toCard)));
+        out.push(...cardsMessage(parts.map((part) => toCard(part, messenger))));
       } else {
         // การ์ดข้อความล้วน (ชวนเพิ่มป้ายภาษี / ยืนยันชำระเงิน) → ข้อความ + ปุ่มด่วน · ลิงก์ → ต่อท้ายข้อความ
         const p = parts[0];
@@ -218,7 +221,7 @@ export function metaPort(token = (process.env.META_PAGE_ACCESS_TOKEN ?? "").trim
   };
   const send = async (to: string, messages: OutMessage[]) => {
     const fb = metaChannel(to) === "fb";
-    for (const message of toMetaMessages(messages)) {
+    for (const message of toMetaMessages(messages, fb)) {
       await call("/me/messages", { recipient: { id: rawId(to) }, messaging_type: "RESPONSE", message: fb ? { ...message, metadata: BOT_METADATA } : message });
     }
   };
