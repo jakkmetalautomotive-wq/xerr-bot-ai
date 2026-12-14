@@ -7,6 +7,7 @@ import { line, paymentInfo } from "@/lib/line.ts";
 import { metaPort, routedPort, toLineEvents, verifyMetaSignature, type MetaWebhookBody } from "@/lib/meta.ts";
 import { defaultState } from "@/lib/state.ts";
 import { review } from "@/lib/review.ts";
+import { cardReview } from "@/lib/card-review.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
 
   if ((process.env.REVIEW_ADMIN_KEY || "").length >= 32) {
     await review.capture(parsed).catch(() => {});
+    waitUntil(cardReview().extract(parsed,{line, paymentInfo:paymentInfo(),orderSecret:process.env.LINE_CHANNEL_SECRET}).catch(()=>{}));
   }
   const events = toLineEvents(parsed);
   await note("meta:last", { at: new Date().toISOString(), object: parsed.object ?? "", events: events.length, pages: (parsed.entry ?? []).map((e) => e.id) });

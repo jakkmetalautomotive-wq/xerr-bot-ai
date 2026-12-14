@@ -3,7 +3,7 @@ import {metaPort,type MetaWebhookBody} from './meta.ts'
 export const page='467028736654467'
 const ttl=600
 type DB=(...args:string[])=>Promise<string|null>
-const db:DB=async(...args)=>{
+export const db:DB=async(...args)=>{
  const url=process.env.KV_REST_API_URL||process.env.UPSTASH_REDIS_REST_URL
  const token=process.env.KV_REST_API_TOKEN||process.env.UPSTASH_REDIS_REST_TOKEN
  if(!url?.startsWith('https://')||!token)throw Error('Storage unavailable')

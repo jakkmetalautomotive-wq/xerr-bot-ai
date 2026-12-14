@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react'
 type Session={id:string;question:string;reply:string;received?:number;attempted?:number;state:string;expires:number}
 const stamp=(n?:number)=>n?new Date(n).toISOString().slice(11,19)+' UTC':''
 export default function Console(){
+ const [orders,mode]=useState(true)
  const key=useRef(''),[selected,select]=useState(''),[s,set]=useState<Session>(),[err,error]=useState(''),[busy,wait]=useState(false)
  const lock=useRef(false)
  async function run(op:string){
@@ -19,7 +20,7 @@ export default function Console(){
  }
  useEffect(()=>{
   if(!s||err||s.attempted)return
-  const timer=setInterval(()=>run('read'),2000)
+  const timer=setInterval(()=>run(orders?'watch':'read'),1500)
   return ()=>clearInterval(timer)
  },[s,err])
  return <main lang="en">
@@ -38,17 +39,22 @@ export default function Console(){
  [role=alert]{color:#ffc49f}article:last-of-type{border-left:4px solid #76e3c8}
  `}</style>
  <header><h1>Jakk Chatbot</h1><b>MESSENGER / PAGE REPLIES</b></header>
- {!s?<form onSubmit={e=>{e.preventDefault();run('open')}}><article>
+ {!s?<form onSubmit={e=>{e.preventDefault();run(orders?'order':'open')}}><article>
  <label>Administrator access<input type="password" autoComplete="off" required onChange={e=>key.current=e.target.value}/></label>
  <label>Facebook Page<select required value={selected} onChange={e=>select(e.target.value)}><option value="">Select a connected Page</option><option value="467028736654467">XERR Autoteam · 467028736654467</option></select></label>
+ <label>Workflow<select value={orders?'order':'manual'} onChange={e=>mode(e.target.value==='order')}><option value="order">Automatic product cards and checkout</option><option value="manual">Single operator reply</option></select></label>
  <button disabled={busy}>Verify Page and start</button></article></form>:<>
  <header><strong>XERR Autoteam · {selected}</strong><time>Expires {stamp(s.expires)}</time></header>
+ {orders?<article><header><b>ORDER ACTIVITY</b><time>Live · latest first</time></header>
+ {!(s as any).rows.length&&<><p>Send this from the test account in Messenger</p><p>{s.question}</p></>}
+ {(s as any).rows.slice(-6).reverse().map((row:any,i:number)=><div key={i} style={{borderTop:'1px solid #41566d',padding:'8px 0',opacity:i<3?1:.75}}><header><b style={{color:row.side==='Messenger'?'#84bbff':'#76e3c8'}}>{row.side}</b><time>{stamp(row.time)}</time></header><div style={{fontSize:17}}>{row.detail}</div></div>)}
+ <footer>Payment details and private links are hidden.</footer></article>:<>
  <article><header><small>{s.received?'01 / RECEIVED FROM MESSENGER':'01 / SEND THIS FROM MESSENGER'}</small><time>{stamp(s.received)}</time></header>
  <p>{s.question}</p>{!s.received&&<button onClick={()=>navigator.clipboard.writeText(s.question).catch(()=>error('Copy the question manually.'))}>Copy question</button>}</article>
  <article><header><small>02 / PAGE REPLY</small><time>{stamp(s.attempted)}</time></header>
  <p>{s.reply}</p>
  <footer><strong>{s.state}</strong><button disabled={busy||s.state!=='Ready'||!!err} onClick={()=>run('send')}>Send reply</button></footer></article>
- <footer>One reply per session. Confirm delivery in Messenger.</footer></>}
+ <footer>One reply per session. Confirm delivery in Messenger.</footer></>}</>}
  {err&&<p role="alert">{err}</p>}
  </main>
 }
