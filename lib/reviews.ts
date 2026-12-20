@@ -135,7 +135,7 @@ export const _resetReviewMemo = () => {
 };
 
 async function fetchDriveList(timeoutMs: number): Promise<DriveFile[] | null> {
-  const data = await callOrderSheet<{ ok: boolean; files?: DriveFile[] }>({ action: "list_reviews", folder: REVIEW_FOLDER_ID, refresh: (!memo || memo.at < REVIEW_RESTORED_AT) && Date.now() < REVIEW_RESTORED_AT + FRESH_MS }, "อ่านรายชื่อรูปรีวิว", { timeoutMs });
+  const data = await callOrderSheet<{ ok: boolean; files?: DriveFile[] }>({ action: "list_reviews", folder: REVIEW_FOLDER_ID }, "อ่านรายชื่อรูปรีวิว", { timeoutMs });
   return data?.files ?? null;
 }
 
