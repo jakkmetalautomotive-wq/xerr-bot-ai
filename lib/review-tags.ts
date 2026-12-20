@@ -238,6 +238,7 @@ export const REVIEW_TAGS: Record<string, { size?: "S" | "L" | "mixed"; bar?: "Y"
 "Shopee_th-11134103-81zto-mt0x8fbp8u86c4.png":{"size":"S","title":"ลายเรียบดำ","skip":"bad"},
 "TikTok_r173_1_8c1277ff47.png":{"size":"S","bar":"N","title":"ลายเรียบดำ","sub":"ไม่มีเส้นคาดกลาง","skip":"unverified"},
 "TikTok_r173_2_38650d5be9.png":{"size":"S","bar":"N","title":"ลายเรียบดำ","sub":"ไม่มีเส้นคาดกลาง","skip":"unverified"},
+"XERR-safe-e4b68890d435a06c.webp":{"size":"S","bar":"N","title":"ลายเรียบดำ","sub":"ไม่มีเส้นคาดกลาง","verifiedId":"1050KGKi664czqMiYVrBQ_PNaZdqXgYgf"},
 "TikTok_r217_1_be38747da0.png":{"size":"S","bar":"N","title":"ลายเรียบดำ","sub":"ไม่มีเส้นคาดกลาง","skip":"privacy"},
 "TikTok_r217_2_94412c24f7.png":{"bar":"N","title":"ลายเรียบดำ","sub":"ไม่มีเส้นคาดกลาง","skip":"bad"},
 "TikTok_r217_3_fe522568e7.png":{"size":"L","bar":"N","title":"ลายเรียบดำ","sub":"ไม่มีเส้นคาดกลาง","skip":"unverified"},
