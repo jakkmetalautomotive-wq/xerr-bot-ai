@@ -103,7 +103,7 @@ export function toReviewPhotos(files: DriveFile[], tags: Record<string, Tag> = T
 // ---------- ดึงรายชื่อรูปจาก Drive (ผ่าน Apps Script) + จำไว้ ----------
 const CACHE_KEY = "reviews:v1";
 // Ignore older cached inventories once after restoring the reviewed copies.
-const REVIEW_RESTORED_AT = Date.parse("2026-12-20T18:09:06Z");
+const REVIEW_RESTORED_AT = Date.parse("2026-12-20T18:12:00Z");
 const FRESH_MS = 30 * 60_000;
 // รายชื่อเก่าเก็บไว้นาน: Apps Script อ่านโฟลเดอร์ครั้งแรกช้ากว่าที่บอทรอ → ถ้ารายชื่อหมดอายุ บอทจะไม่มีรูปส่งเลย (เคยหายหมดเมื่อ 28 พ.ย. หลังเก็บไว้แค่ 7 วัน)
 const STALE_SECONDS = 90 * 24 * 60 * 60;
@@ -135,7 +135,7 @@ export const _resetReviewMemo = () => {
 };
 
 async function fetchDriveList(timeoutMs: number): Promise<DriveFile[] | null> {
-  const data = await callOrderSheet<{ ok: boolean; files?: DriveFile[] }>({ action: "list_reviews", folder: REVIEW_FOLDER_ID, refresh: !!memo && memo.at < REVIEW_RESTORED_AT }, "อ่านรายชื่อรูปรีวิว", { timeoutMs });
+  const data = await callOrderSheet<{ ok: boolean; files?: DriveFile[] }>({ action: "list_reviews", folder: REVIEW_FOLDER_ID, refresh: (!memo || memo.at < REVIEW_RESTORED_AT) && Date.now() < REVIEW_RESTORED_AT + FRESH_MS }, "อ่านรายชื่อรูปรีวิว", { timeoutMs });
   return data?.files ?? null;
 }
 
