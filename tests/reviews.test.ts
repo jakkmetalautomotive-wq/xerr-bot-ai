@@ -1,4 +1,4 @@
-import { test, beforeEach } from "node:test";
+﻿import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { _resetLocalState } from "../lib/state.ts";
 import { memoryStore } from "../lib/state.ts";
@@ -58,14 +58,21 @@ test("อ่านคำถาม: รุ่นรถไทย/อังกฤ�
   assert.deepEqual(parseReviewQuery("ขอดูรีวิวหน่อยครับ"), {});
 });
 
-test("เลือกรูป: ตรงทุกข้อ · ไม่มีขนาดที่ขอ → ผ่อน · รุ่นไม่มีกรอบป้าย → ยี่ห้อเดียวกัน", () => {
+test("เลือกรูป: ตรงทุกข้อ · ไม่มีขนาดที่ขอ → ส่งข้อความ · รุ่นไม่มีกรอบป้าย → ยี่ห้อเดียวกัน", () => {
   const a = pickReviews(photos, { model: "Toyota Fortuner" });
   assert.deepEqual(a.photos.map((p) => p.id), ["fort1", "fort2"]);
   assert.deepEqual(a.relaxed, []);
 
-  const b = pickReviews(photos, { model: "Toyota Fortuner", size: "L" });
-  assert.deepEqual(b.relaxed, ["ตัวยาว"]);
-  assert.deepEqual(b.photos.map((p) => p.id), ["fort1", "fort2"]);
+  const b = pickReviews(photos, { model: "Toyota Fortuner", size: "L", bar: "N" });
+  assert.deepEqual(b.photos, []);
+  assert.equal(reviewMessages(b).length, 1);
+  const mixed = { ...photos[0], id: "mixed", size: "mixed" as const, bar: "Y" as const };
+  for (const size of ["S", "L"] as const) {
+    assert.deepEqual(pickReviews([mixed], { size, bar: "Y" }).photos, []);
+  }
+  assert.deepEqual(pickReviews([photos[0]], { size: "S", bar: "N" }).photos, []);
+  assert.equal(parseReviewQuery("ขอรูปสั้น-ยาว")?.size, "mixed");
+  assert.equal(parseReviewQuery("ขอรูปรุ่นสั้นไม่มีเส้นขอบ")?.bar, undefined);
 
   const c = pickReviews(photos, { model: "Toyota Yaris Cross" }); // มีแต่กันรอยประตู
   assert.ok(c.relaxed.includes("Toyota Yaris Cross"));
@@ -102,16 +109,16 @@ test("ลูกค้าพิมพ์ \"รีวิว Fortuner\" → ข้�
   const sent: any[] = [];
   const line: LinePort = { reply: async (_t, m) => void sent.push(m), push: async () => {}, showLoading: async () => {}, displayName: async () => "" };
   await handleEvent({ type: "message", source: { type: "user", userId: "U1" }, replyToken: "rt", message: { type: "text", text: "อยากดูรีวิว Fortuner ครับ" } } as any, {
-    line, adminUserId: "UADMIN", getImageSets: async () => [], getReviewPhotos: async () => photos, ask: async () => { throw new Error("ไม่ควรเรียก AI"); },
+    line, adminUserId: "UADMIN", getImageSets: async () => liveSets, getReviewPhotos: async () => photos, ask: async () => { throw new Error("ไม่ควรเรียก AI"); },
   });
-  assert.match(sent[0][0], /รีวิวจากลูกค้าจริง Toyota Fortuner — 2 รูป/);
-  assert.equal(sent[0][1].contents.contents.length, 2);
+  assert.match(sent[0][0], /รีวิวจากลูกค้าจริง Toyota Fortuner — 1 รูป/);
+  assert.equal(sent[0][1].contents.contents.length, 1);
 });
 
 test("ไฟล์ข้อมูลรูป: รูปที่ติดป้ายว่าไม่ส่งมีเหตุผล · ขนาด/เส้นคาดกลางเป็นค่าที่รู้จัก", () => {
   for (const [name, t] of Object.entries(REVIEW_TAGS)) {
-    if (t.skip) assert.match(t.skip, /^(bad|dup|person|privacy)$/, name);
-    if (t.size) assert.match(t.size, /^[SL]$/, name);
+    if (t.skip) assert.match(t.skip, /^(bad|dup|person|privacy|mixed|unverified)$/, name);
+    if (t.size) assert.match(t.size, /^(S|L|mixed)$/, name);
     if (t.bar) assert.match(t.bar, /^[YN]$/, name);
   }
 });
@@ -170,7 +177,7 @@ test("ลายที่ร้านไม่ได้ขาย (ไม่มี
     line, adminUserId: "UADMIN", getImageSets: async () => liveSets, getReviewPhotos: async () => photos, ask: async () => { throw new Error("ไม่ควรเรียก AI"); },
   });
   assert.match(sent[0][0], /^ลาย Sin City ทางร้านไม่มีจำหน่ายครับ/);
-  assert.ok(!JSON.stringify(sent[0][1]).includes("fort2"), "ไม่ส่งรูป Sin City");
+  assert.equal(sent[0].length, 1);
 });
 
 test("รุ่นรถชุดใหม่: ถามชื่อรุ่น/ยี่ห้อได้ · ยี่ห้อสะกดต่างกันในโฟลเดอร์นับเป็นยี่ห้อเดียว", () => {
@@ -184,4 +191,21 @@ test("รุ่นรถชุดใหม่: ถามชื่อรุ่น
     { id: "b", name: "b.png", path: ["Deepal - Model Unconfirmed", "Acrylic License Plate Frame - Black"] },
   ], {});
   assert.deepEqual(photos.map((p) => p.brand), ["Deepal", "Deepal"]);
+});
+
+
+test("checked frames only, even after a Drive replacement or a missing catalog", () => {
+  const entries = Object.entries(REVIEW_TAGS).filter(([, t]) => t.verifiedId);
+  assert.ok(entries.length > 0);
+  for (const [name, t] of entries) {
+    const file = f(t.verifiedId!, "Honda City", "Acrylic License Plate Frame - Black", name);
+    assert.equal(toReviewPhotos([file]).length, 1);
+    assert.equal(toReviewPhotos([{...file, id:"replacement"}]).length, 0);
+    assert.ok(t.bar && t.size && t.size !== "mixed" && !t.skip);
+  }
+  assert.equal(toReviewPhotos([files[0]]).length, 0);
+  assert.deepEqual(soldPhotos([], [photos[0]]), []);
+  assert.deepEqual(pickReviews([photos.find(p=>p.family==="tax")!], {}).photos, []);
+  assert.deepEqual(parseReviewQuery("ขอรูปสีดำสั้นไม่เอาเส้นคาดกลาง"), {family:"plain",color:"black",size:"S",bar:"N"});
+  assert.equal(parseReviewQuery("ขอรูปยาวมีคาดกลาง")?.bar,"Y");
 });

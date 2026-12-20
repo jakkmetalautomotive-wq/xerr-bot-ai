@@ -12,7 +12,7 @@ import type { StateStore } from "./state.ts";
 
 export const REVIEW_FOLDER_ID = process.env.REVIEW_FOLDER_ID || "1bLSYWyebvlcpDSJtb1MZYc0u2OxGT6tU";
 
-type Tag = { size?: "S" | "L"; bar?: "Y" | "N"; title?: string; sub?: string; skip?: string; model?: string };
+type Tag = { verifiedId?: string; size?: "S" | "L" | "mixed"; bar?: "Y" | "N"; title?: string; sub?: string; skip?: string; model?: string };
 const TAGS: Record<string, Tag> = REVIEW_TAGS;
 
 export type DriveFile = { id: string; name: string; path: string[] };
@@ -24,7 +24,7 @@ export type ReviewPhoto = {
   family: string; // ลาย: plain / carbon / sincity / keepcalm / vip / guitar / goldborder / stainless / steel / tax / abs / undercut / speedfoxx
   colors: string[]; // black / white / gray / red / blue / pink / gold
   label: string; // ชื่อลายภาษาไทยบนการ์ด
-  size?: "S" | "L";
+  size?: "S" | "L" | "mixed";
   bar?: "Y" | "N";
   borderless?: boolean; // ลายเรียบ "ไร้เส้นขอบ"
 };
@@ -84,6 +84,9 @@ export function toReviewPhotos(files: DriveFile[], tags: Record<string, Tag> = T
     const [modelFolder = "", product = ""] = f.path;
     if (!SOLD_HERE.test(product)) continue;
     const tag = tags[f.name];
+    // Only reviewed Drive files may enter the production frame pool. Tax holders have a separate inventory.
+    if (tags === TAGS && /license plate frame/i.test(product) &&
+        (!tag?.verifiedId || tag.verifiedId !== f.id || !tag.size || tag.size === "mixed" || !tag.bar)) continue;
     if (tag?.skip) continue; // รูปไม่ชัด / ซ้ำ / มีคนในรูป
     const { model, brand } = splitModel(tag?.model ?? modelFolder);
     const variant = product.split(/\s+-\s+/).slice(1).join(" ") || product;
@@ -222,7 +225,7 @@ const BRAND_LIST = Object.entries(BRAND_ALIASES)
   .flatMap(([brand, names]) => names.map((n) => [norm(n), brand] as const))
   .sort((a, b) => b[0].length - a[0].length);
 
-export type ReviewQuery = { model?: string; brand?: string; family?: string; color?: string; bar?: "Y" | "N"; size?: "S" | "L" };
+export type ReviewQuery = { model?: string; brand?: string; family?: string; color?: string; bar?: "Y" | "N"; size?: "S" | "L" | "mixed" };
 
 const INTENT = /รีวิว|review|รูปติด|ติดจริง|ภาพติด|ภาพจริง|รูปจริง|ตัวอย่าง|ขอดู|อยากดู|ดูรูป|มีรูป|ขอรูป/i;
 const PHOTO_WORD = /รีวิว|review|รูป|ภาพ|ตัวอย่าง/i;
@@ -255,10 +258,11 @@ export function parseReviewQuery(text: string): ReviewQuery | null {
   const color = /ดำ/.test(t) ? "black" : /ขาว/.test(t) ? "white" : /เทา/.test(t) ? "gray" : /แดง/.test(t) ? "red" : /น้ำเงิน|ฟ้า/.test(t) ? "blue" : /ชมพู/.test(t) ? "pink" : undefined;
   if (color && !(q.family === "steel" && color === "black")) q.color = color;
   if (color && !q.family) q.family = "plain";
-  if (/ไม่มีเส้น/.test(t)) q.bar = "N";
-  else if (/มีเส้น|เส้นคาด/.test(t)) q.bar = "Y";
-  if (/ตัวสั้น|แบบสั้น|ขนาดสั้น|รุ่นสั้น|40ซม|40cm|40เซน/.test(t)) q.size = "S";
-  else if (/ตัวยาว|แบบยาว|ขนาดยาว|รุ่นยาว|50ซม|50cm|50เซน/.test(t)) q.size = "L";
+  if (/ไม่มีเส้น(?!ขอบ)|ไร้เส้นคาด|ไม่เอาเส้น|ไม่คาด|ไม่มีคาด|ไม่เอาคาด|ไม่มีแถบ/.test(t)) q.bar = "N";
+  else if (/เส้นคาด|เส้นกลาง|คาดกลาง|แถบกลาง/.test(t)) q.bar = "Y";
+  if (/สั้น.*ยาว|ยาว.*สั้น|หน้าสั้น.*หลังยาว|หน้ายาว.*หลังสั้น/.test(t)) q.size = "mixed";
+  else if (/สั้น|แบบสั้น|ขนาดสั้น|รุ่นสั้น|รูปสั้น|กรอบสั้น|395ซม|40ซม|40cm|40เซน/.test(t)) q.size = "S";
+  else if (/ยาว|แบบยาว|ขนาดยาว|รุ่นยาว|รูปยาว|กรอบยาว|495ซม|50ซม|50cm|50เซน/.test(t)) q.size = "L";
   // ต้องรู้อย่างน้อย 1 อย่างว่าอยากดูอะไร (ไม่งั้น "ขอดูราคา" ก็จะกลายเป็นรีวิว)
   if (!q.model && !q.brand && !q.family && !q.bar && !q.size && !/รีวิว|review/i.test(text)) return null;
   return q;
@@ -269,13 +273,13 @@ const matchers: [keyof ReviewQuery, (p: ReviewPhoto, q: ReviewQuery) => boolean]
   ["size", (p, q) => p.size === q.size],
   ["bar", (p, q) => p.bar === q.bar],
   ["color", (p, q) => p.colors.includes(q.color!) && (p.family !== "plain" || p.colors[0] === q.color)],
-  ["family", (p, q) => p.family === q.family || (q.family === "plain" && p.family === "goldborder" && q.color === "black")],
+  ["family", (p, q) => p.family === q.family],
   ["model", (p, q) => p.model === q.model],
   ["brand", (p, q) => p.brand === q.brand],
 ];
 
 const describe: Record<string, (q: ReviewQuery) => string> = {
-  size: (q) => (q.size === "S" ? "ตัวสั้น" : "ตัวยาว"),
+  size: (q) => (q.size === "S" ? "ตัวสั้น" : q.size === "L" ? "ตัวยาว" : "ชุดสั้น–ยาว"),
   bar: (q) => (q.bar === "Y" ? "มีเส้นคาดกลาง" : "ไม่มีเส้นคาดกลาง"),
   color: (q) => `สี${COLOR_TH[q.color!] ?? ""}`,
   family: (q) => (q.family === "plain" ? "ลายเรียบ" : FAMILY_TH[q.family!] ?? ""),
@@ -285,43 +289,22 @@ const describe: Record<string, (q: ReviewQuery) => string> = {
 
 export type ReviewPick = { photos: ReviewPhoto[]; total: number; wanted: string; shown: string; relaxed: string[] };
 
-// ตรงทุกข้อก่อน · ไม่เจอ → ผ่อนทีละข้อ (ขนาด → เส้นคาดกลาง → สี → ลาย) · รุ่นไม่มี → ยี่ห้อเดียวกัน → ทั้งหมด
+// คงขนาด เส้นคาดกลาง ลายและสีตามที่ขอ ถอยไปดูรถรุ่นอื่นได้
 export function pickReviews(all: ReviewPhoto[], q: ReviewQuery, limit = 10): ReviewPick {
-  const active = matchers.filter(([k]) => q[k] !== undefined).map(([k]) => k);
-  const wanted = active.map((k) => describe[k](q)).filter(Boolean).join(" · ");
-  const order: (keyof ReviewQuery)[] = ["size", "bar", "color", "family"];
+  const wanted = matchers.filter(([k]) => q[k] !== undefined).map(([k]) => describe[k](q)).filter(Boolean).join(" · ");
   let cur: ReviewQuery = { ...q };
   const relaxed: string[] = [];
-  const run = (qq: ReviewQuery) => all.filter((p) => matchers.every(([k, fn]) => qq[k] === undefined || fn(p, qq)));
-  let found = run(cur);
-  // รุ่นรถสำคัญที่สุด → ผ่อนเรื่องลาย/ขนาดก่อน แล้วค่อยถอยไปยี่ห้อ
-  for (const k of order) {
-    if (found.length) break;
-    if (cur[k] === undefined) continue;
-    relaxed.push(describe[k](cur));
-    cur = { ...cur, [k]: undefined };
-    if (k === "family") cur.color = undefined;
-    found = run(cur);
-  }
+  const run = () => all.filter((p) => (p.family !== "tax" || cur.family === "tax") && p.size !== "mixed" && matchers.every(([k, fn]) => cur[k] === undefined || fn(p, cur)));
+  let found = run();
   if (!found.length && cur.model) {
     relaxed.push(cur.model);
-    const brand = splitModel(cur.model).brand ?? undefined;
-    cur = { ...q, model: undefined, brand };
-    found = run(cur);
-    for (const k of order) {
-      if (found.length) break;
-      if (cur[k] === undefined) continue;
-      cur = { ...cur, [k]: undefined };
-      found = run(cur);
-    }
+    cur = { ...cur, model: undefined, brand: splitModel(cur.model).brand ?? undefined };
+    found = run();
   }
-  if (!found.length && (cur.brand || cur.model)) {
-    cur = { size: q.size, bar: q.bar, family: q.family, color: q.color };
-    found = run(cur);
-  }
-  if (!found.length) {
-    cur = {};
-    found = all.filter((p) => p.family !== "tax");
+  if (!found.length && cur.brand) {
+    relaxed.push(cur.brand);
+    cur = { ...cur, brand: undefined };
+    found = run();
   }
   // รูปที่รู้รุ่นรถก่อน · ลายสลับกันให้หลากหลาย
   const sorted = [...found].sort((a, b) => Number(!a.model) - Number(!b.model));
@@ -379,9 +362,9 @@ export function reviewMessages(pick: ReviewPick, opts: { notSold?: string } = {}
   const n = pick.photos.length;
   const more = totalForQuery > n ? ` (จากทั้งหมด ${totalForQuery} รูป)` : "";
   let intro: string; // + PRIVACY_NOTE ต่อท้ายทุกครั้ง
-  if (opts.notSold) intro = `${opts.notSold} ทางร้านไม่มีจำหน่ายครับ 🙏
-ดูรีวิวแบบที่มีขายได้เลยครับ (${n} รูป)`;
-  else if (!pick.wanted) intro = `📸 รีวิวจากลูกค้าจริงครับ ${n} รูป${more}\nพิมพ์รุ่นรถมาได้เลย เช่น "รีวิว Fortuner" หรือ "ขอดูเรียบดำตัวสั้น" 😊`;
+  if (opts.notSold) return [`${opts.notSold} ทางร้านไม่มีจำหน่ายครับ 🙏`];
+  if (!n) return [`แอดมินยังไม่มีรูปรีวิวติดรถจริงที่ตรงกับแบบที่ขอ${pick.wanted ? ` (${pick.wanted})` : ""} ครับ`];
+  if (!pick.wanted) intro = `📸 รีวิวจากลูกค้าจริงครับ ${n} รูป${more}\nพิมพ์รุ่นรถมาได้เลย เช่น "รีวิว Fortuner" หรือ "ขอดูเรียบดำตัวสั้น" 😊`;
   else if (!pick.relaxed.length) intro = `📸 รีวิวจากลูกค้าจริง ${pick.wanted} — ${n} รูป${more} 😊`;
   else intro = `ยังไม่มีรูปรีวิว ${pick.wanted} ครับ 🙏\nส่งรูป${pick.shown ? ` ${pick.shown}` : "รีวิวอื่น"} ให้ดูก่อนนะครับ (${n} รูป)`;
   return [
@@ -446,7 +429,7 @@ export function isSold(sets: ImageSet[], family: string, color?: string, borderl
   return Boolean(reviewOrderCard(sets, family, color, borderless)?.exact);
 }
 
-export const soldPhotos = (sets: ImageSet[], photos: ReviewPhoto[]) => photos.filter((p) => isSold(sets, p.family, p.colors[0], p.borderless));
+export const soldPhotos = (sets: ImageSet[], photos: ReviewPhoto[]) => photos.filter((p) => (p.family === "tax" || sets.some((s) => s.name === CATEGORY_SET)) && isSold(sets, p.family, p.colors[0], p.borderless));
 
 // ชื่อแบบที่ลูกค้าถาม (ไว้บอกว่าไม่มีขาย)
 export function askedDesign(q: ReviewQuery): string {

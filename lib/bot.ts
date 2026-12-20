@@ -254,14 +254,11 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
     if (rq) {
       const all = await (deps.getReviewPhotos ?? (async () => toReviewPhotos(await loadReviewFiles(state))))().catch(() => []);
       const photos = soldPhotos(sets, all); // ไม่ส่งรูปลายที่ร้านไม่ได้ขาย
-      if (photos.length) {
-        // ถามลายที่ไม่มีขาย → บอกตรง ๆ แล้วส่งรีวิวแบบที่มีขาย (ยังกรองรุ่นรถ / ขนาด / เส้นคาดกลางตามที่ถาม)
-        const notSold = rq.family && !isSold(sets, rq.family, rq.color) ? askedDesign(rq) : "";
-        const pick = pickReviews(photos, notSold ? { ...rq, family: undefined, color: undefined } : rq);
-        await send(deps, replyToken, userId, reviewMessages(pick, { notSold }));
-        addTurn(userId, question, `[ส่งรูปรีวิว ${pick.shown || pick.wanted || "ลูกค้าจริง"} ${pick.photos.length} รูปแล้ว]`);
-        return;
-      }
+      const notSold = rq.family && !isSold(sets, rq.family, rq.color) ? askedDesign(rq) : "";
+      const pick = pickReviews(photos, rq);
+      await send(deps, replyToken, userId, reviewMessages(pick, { notSold }));
+      addTurn(userId, question, notSold || !pick.photos.length ? "[ไม่มีรูปรีวิวตรงแบบที่ขอ]" : `[ส่งรูปรีวิว ${pick.shown || pick.wanted || "ลูกค้าจริง"} ${pick.photos.length} รูปแล้ว]`);
+      return;
     }
   }
 
