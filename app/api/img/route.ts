@@ -19,8 +19,8 @@ export async function GET(req: Request) {
     signal: AbortSignal.timeout(15_000),
   }).catch(() => null);
   const type = res?.headers.get("content-type") ?? "";
-  if (!res?.ok || !/^image\/(jpeg|png)/.test(type)) {
-    console.warn(`[img] ดึงรูป Drive ไม่ได้ id=${id} status=${res?.status} type=${type} — เช็คว่าแชร์ "ทุกคนที่มีลิงก์" และเป็น JPG/PNG`);
+  if (!res?.ok || !/^image\/(jpeg|png|webp)/.test(type)) {
+    console.warn(`[img] ดึงรูป Drive ไม่ได้ id=${id} status=${res?.status} type=${type} — เช็คว่าแชร์ "ทุกคนที่มีลิงก์" และเป็น JPG/PNG/WebP`);
     return new Response("image not available", { status: 404 });
   }
   const body = await res.arrayBuffer();
@@ -35,6 +35,7 @@ export async function GET(req: Request) {
     console.warn(`[img] แปลงรูปไม่ได้ id=${id}:`, (err as Error).message);
     return null;
   });
+  if (!out && type.startsWith("image/webp")) return new Response("cannot convert review", { status: 415 });
   if (!out && body.byteLength > MAX_BYTES) return new Response("image too large", { status: 413 });
   // แคช 1 ชม. → เปลี่ยนรูปใน Drive (อัปโหลดเวอร์ชันใหม่) แล้วการ์ดเปลี่ยนตามภายในไม่เกิน 1 ชม.
   return new Response(out ? new Uint8Array(out) : body, {
