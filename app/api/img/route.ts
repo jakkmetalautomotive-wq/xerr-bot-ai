@@ -1,3 +1,4 @@
+import { heldReviews } from "@/lib/held-reviews.ts";
 // ดึงรูปจาก Google Drive แล้วส่งต่อเป็นไฟล์รูปตรง ๆ (LINE โหลดลิงก์แชร์ของ Drive ไม่ได้)
 // รับเฉพาะ id ไฟล์ Drive — ไม่รับลิงก์อื่น กันคนเอาไปใช้เป็นตัวดึงเว็บอื่น
 import { squareOnWhite, cleanPhotoPath } from "@/lib/photo.ts";
@@ -10,6 +11,7 @@ const MAX_BYTES = 10 * 1024 * 1024; // LINE รับรูปไม่เกิ
 
 export async function GET(req: Request) {
   const id = new URL(req.url).searchParams.get("id") ?? "";
+  if (heldReviews.has(id)) return new Response("image not available", { status: 404, headers: { "Cache-Control": "no-store" } });
   if (!/^[A-Za-z0-9_-]{10,}$/.test(id)) return new Response("bad id", { status: 400 });
 
   const res = await fetch(`https://drive.google.com/uc?export=download&id=${id}`, {

@@ -1,3 +1,4 @@
+import { heldReviews } from "./held-reviews.ts";
 // รูปรีวิวลูกค้าจริงตามรุ่นรถ — จาก Google Drive โฟลเดอร์ "Xerr Autoteam - Edited Reviews"
 // โครงโฟลเดอร์: <รุ่นรถ>/<สินค้า - ลาย>/<รูป>  เช่น  Toyota Fortuner/Acrylic License Plate Frame - Black/xxx.png
 // รายชื่อรูปอ่านผ่าน Apps Script (action list_reviews) แล้วจำไว้ 30 นาที → วางรูปใหม่ใน Drive บอทเห็นเองภายใน ~30 นาที
@@ -81,6 +82,7 @@ const SOLD_HERE = /license plate frame|tax disc/i;
 export function toReviewPhotos(files: DriveFile[], tags: Record<string, Tag> = TAGS): ReviewPhoto[] {
   const out: ReviewPhoto[] = [];
   for (const f of files) {
+    if (heldReviews.has(f.id)) continue;
     const [modelFolder = "", product = ""] = f.path;
     if (!SOLD_HERE.test(product)) continue;
     const tag = tags[f.name];
