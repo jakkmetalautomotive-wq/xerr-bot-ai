@@ -6,7 +6,7 @@ import crypto from "node:crypto";
 import { _resetLocalState } from "../lib/state.ts";
 import { verifyMetaSignature, toLineEvents, toMetaMessages, metaPort, routedPort, BOT_METADATA, type MetaWebhookBody } from "../lib/meta.ts";
 import { handleEvent, type LinePort } from "../lib/bot.ts";
-import { buildCarousel, CATEGORY_SET, type ImageSet } from "../lib/images.ts";
+import { sampleSets, buildCarousel, CATEGORY_SET, type ImageSet } from "../lib/images.ts";
 import { taxUpsellMessage, decodePostback, paidConfirmMessage } from "../lib/order.ts";
 import { MENU } from "../lib/shop.ts";
 
@@ -131,4 +131,74 @@ test("ทั้งระบบ: ลูกค้า Facebook กดสั่ง�
   assert.ok(notice);
   assert.match(msgText(notice!.msgs[0]), /Facebook/);
   assert.match(msgText(notice!.msgs[0]), /Meta Business Suite/);
+});
+
+test("FB plain order and FAQ buttons, Facebook prices and no review ad", async () => {
+  const calls: any[] = [];
+  const line = metaPort("TEST", (async (_u: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if(body.message) calls.push(body.message);
+    return new Response("{}");
+  }) as typeof fetch);
+  const deps = { line, reviewPromo:true, adminUserId:"UADMIN",getFaq:async()=>"faq", getImageSets:async()=>[...sets,{name:"อะคริลิค ขั้น 1 เลือกสี",items:[{order:1,name:"สีดำ มีเส้นขอบ",price:"399.-",image:"https://x/color.jpg",detail:"ราคา 399 บาท"}]}] };
+  async function ask(data: object){
+    calls.length=0;
+    const [e]=toLineEvents(fbBody([{sender:{id:"111"},recipient:{id:"PAGE1"},...data}]));
+    await handleEvent((e as any).event,deps);
+    assert.doesNotMatch(JSON.stringify(calls),/Shopee|TikTok|529|โปรเดือนนี้/i);
+    return calls.slice();
+  }
+  const first=await ask({message:{mid:"test1",text:"สั่งซื้อสินค้า"}});
+  assert.equal(first.length,2);
+  const cards=first[1].attachment.payload.elements;
+  assert.match(cards[0].title,/อะคริลิค/);
+  assert.match(cards[0].subtitle,/399/);
+  assert.match(cards[1].subtitle,/590/);
+  assert.match(cards[0].image_url,/01-Acrylic.png$/);
+  assert.match(cards[0].buttons[0].payload,/เลือกแบบที่ 1/);
+  assert.equal(cards[1].buttons.length,1);
+  const next=await ask({postback:cards[0].buttons[0]});
+  assert.match(next[0].text,/399/);
+  assert.match(next[1].attachment.payload.elements[0].subtitle,/399/);
+  assert.match(next[1].attachment.payload.elements[0].image_url,/Black-Edge/);
+  for (const text of ["ราคา","Shopee อะคริลิคราคา 529 บาทไหม","TikTok ราคาเท่าไหร่"]) {
+    const result = await ask({message:{mid:text,text}});
+    assert.match(result[0].text,/Facebook.*399/s);
+  }
+  const qty=await ask({postback:cards[0].buttons[1]});
+  assert.match(qty[0].text,/2 ชิ้น.*น็อต/);
+  const size=await ask({postback:cards[0].buttons[2]});
+  assert.match(size[0].text,/39.5.*49.5/);
+  assert.match(size[1].attachment.payload.url,/size-reference.jpg$/);
+  const install=await ask({message:{mid:"test2",text:"ติดตั้งเองได้ไหมครับ"}});
+  assert.match(install[0].text,/ลอกฟิล์ม/);
+  assert.match(JSON.stringify(toMetaMessages([buildCarousel(sets[0])],false)),/399/);
+});
+
+test("Messenger uses the shop size card even if marketplace prices enter the question or AI output", async () => {
+  const events: any[] = [];
+  const line = metaPort("TEST", (async (_u: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if(body.message) events.push(body.message);
+    return new Response("{}");
+  }) as typeof fetch);
+  let aiCalls = 0;
+  const deps = {line, adminUserId:"UADMIN", getImageSets:async()=>sampleSets(), getFaq:async()=>"Shopee 529 บาท\nTikTok 529 บาท",
+    ask:async (faq:string) => {
+      aiCalls++;
+      assert.doesNotMatch(faq,/529/);
+      return {reply:"TikTok ราคา 529 บาท",needsAdmin:false,adminNote:""};
+    }};
+  for(const [text,expected] of [
+    ["อะคริลิค ยาว-ยาว ใน Shopee ราคา 529 บาทไหม","419"],
+    ["อะคริลิค สั้นสั้น ในติ๊กต็อกราคาเท่าไหร่","399"],
+    ["ขอทราบราคาอะคริลิค สั้น-ยาว ครับ","419"]
+  ]){
+    const [e]=toLineEvents(fbBody([{sender:{id:"112"},recipient:{id:"PAGE1"},message:{mid:text,text}}]));
+    await handleEvent((e as any).event,deps);
+    const reply=events.pop().text;
+    assert.match(reply,new RegExp("Facebook.*"+expected));
+    assert.doesNotMatch(reply,/529|Shopee|TikTok|ติ๊กต็อก/i);
+  }
+  assert.equal(aiCalls,1);
 });

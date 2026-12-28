@@ -7,6 +7,7 @@ import {
   baseUrl, getImageSets, findSet, buildCarousel, buildQuickReply, parseChoice, nextStepSet, firstStepSet, stepOf, stepTitle, isQuickSet,
   CATEGORY_SET, INSTALL_SET, REVIEW_SET, type FlexOut, type ImageSet,
 } from "./images.ts";
+import { frameFaq } from "./frame-faq.ts";
 import { DEFAULT_REPLY, ERROR_REPLY, IMAGE_REPLY, MENU, SHIPPING, TAX_CAR, DESIGN_TEXT, adminNotice, bangkokClock, promoText, cannedAnswer, REVIEW_PROMO, REVIEW_REMINDER } from "./shop.ts";
 import {
   priceOrder, newOrderCode, signOrder, orderSummaryText, taxUpsellMessage, addressButtonMessage, paidConfirmMessage,
@@ -169,13 +170,20 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
   if (!question) return; // ตำแหน่งที่ตั้ง / เสียง ฯลฯ — ปล่อยให้แอดมินดูเอง
 
   // ลูกค้าทักครั้งแรกของเดือน → ต่อท้ายคำตอบด้วยโปรรีวิว (ช่วงพักไม่ส่ง)
-  if (deps.reviewPromo && isCustomer && !muted && (await state.get(greetKey(userId))) === null) {
+  if (!userId.startsWith("fb:") && deps.reviewPromo && isCustomer && !muted && (await state.get(greetKey(userId))) === null) {
     await state.set(greetKey(userId), "1", GREET_SECONDS);
     deps = withReviewPromo(deps);
   }
 
   if (!muted) await deps.line.showLoading(userId).catch(() => {});
 
+  const fb = userId.startsWith("fb:");
+  const faq = fb && !muted && isCustomer ? frameFaq(question) : undefined;
+  if (faq) {
+    await send(deps, replyToken, userId, faq);
+    addTurn(userId, question, String(faq[0]));
+    return;
+  }
   const faqPromise = (deps.getFaq ?? getFaq)();
   faqPromise.catch(() => {}); // error จัดการด้านล่าง
   const sets: ImageSet[] = await (deps.getImageSets ?? getImageSets)().catch(() => []);
@@ -204,14 +212,22 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
 
   // ปุ่ม Rich Menu ที่ตอบได้ด้วยโค้ด
   const category = sets.find((s) => s.name === CATEGORY_SET);
-  if (isMenu(question, MENU.order) && category) {
+  if ((isMenu(question, MENU.order) || (fb && question.trim() === "สั่งซื้อสินค้า")) && category) {
     await send(deps, replyToken, userId, ["เลือกประเภทกรอบป้ายได้เลยครับ 😊", buildCarousel(category)]);
     addTurn(userId, question, `[ส่งการ์ด "${CATEGORY_SET}" ให้ลูกค้าเลือกแล้ว]`);
     return;
   }
-  // ปุ่มที่ตอบเป็นข้อความ + ปุ่มด่วน "🛒 สั่งซื้อ"
+  const fbPrices = () => category?.items.some(i => i.price)
+    ? priceListText({ ...category, items: category.items.filter(i => i.price) }, true)
+    : null;
+  if (fb && !choice && asksMarketPrice(question) && fbPrices()) {
+    const text = facebookQuote(question, sets) ?? fbPrices()!;
+    await send(deps, replyToken, userId, [text]);
+    addTurn(userId, question, text);
+    return;
+  }
   const textMenus: [text: string, reply: () => string | null][] = [
-    [MENU.price, () => (category ? priceListText(category) : null)],
+    [MENU.price, () => (category ? priceListText(category, fb) : null)],
     [MENU.promo, promoText],
     [MENU.design, () => DESIGN_TEXT],
   ];
@@ -289,7 +305,20 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
 
   let answer: BotAnswer;
   try {
-    answer = await (deps.ask ?? defaultAsk)(await faqPromise, question, userId, sets.map((s) => s.name));
+    const knowledge = await faqPromise;
+    const scoped = fb ? [
+      knowledge.split("\n").filter(line => !marketplace.test(line)).join("\n"),
+      "ตอบราคาเฉพาะที่ขายบน Facebook จากการ์ดร้านด้านล่างเท่านั้น ไม่อ้างราคาจากแพลตฟอร์มอื่นหรือยอดที่ลูกค้าพิมพ์ หากไม่มีข้อมูลให้ส่งต่อแอดมิน",
+      fbPrices() ?? "ไม่มีข้อมูลราคา",
+    ].join("\n") : knowledge;
+    answer = await (deps.ask ?? defaultAsk)(scoped, question, userId, sets.map((s) => s.name));
+    const money = /฿\s*\d|\d\s*(?:บาท|บ\.|\.\s*-)|ราคา[^\n]{0,25}\d{2,}/;
+    if (fb && ((marketplace.test(answer.reply) && /\d|ราคา|บาท|฿/.test(answer.reply)) ||
+        (money.test(answer.reply) && (marketplace.test(question) || !/ค่าส่ง|ค่าจัดส่ง/.test(answer.reply) || /ราคา|\d{3,}/.test(answer.reply))))) {
+      const quote = !answer.needsAdmin && !choice && (facebookQuote(question, sets) ?? fbPrices());
+      answer = quote ? {reply:quote, needsAdmin:false, adminNote:""}
+        : {reply:"แอดมินขอตรวจสอบรายละเอียดให้ก่อนนะครับ", needsAdmin:true, adminNote:question};
+    }
   } catch (err) {
     console.error("[bot] ตอบไม่ได้:", (err as Error).message);
     // ลูกค้ากดการ์ดอยู่ → ไปต่อได้แม้ AI ล่ม (ส่งขั้นถัดไป หรือสรุปที่เลือกให้แอดมิน)
@@ -490,9 +519,24 @@ function withSet(out: OutMessage[], set: ImageSet, picked: string[]): OutMessage
 }
 
 // ปุ่ม "ราคา": ราคาจากการ์ดประเภทสินค้า + กติกาค่าส่ง
-export function priceListText(category: ImageSet): string {
+const marketplace = /shopee|tik\s*tok|ช[้็อ]*ปป?ี[้๊]?|ติ๊?ก\s*ต[๊็อ]*ก/i;
+function asksMarketPrice(q: string) {
+  return marketplace.test(q) && /ราคา|กี่บาท|เท่าไ[หร]|ส่วนลด|แพง|ถูกกว่า|฿/.test(q)
+    && !/เคลม|คืนเงิน|ยกเลิก|เสียหาย|สลิป|โอนแล้ว|ออเดอร์|ติดต่อแอดมิน/.test(q);
+}
+function facebookQuote(q: string, sets: ImageSet[]) {
+  const products = sets.find(s => s.name === CATEGORY_SET)?.items.filter(i => q.includes(i.name) && i.price);
+  if (products?.length !== 1) return null;
+  const item = products[0];
+  const sizes = sets.find(s => s.name === item.name + " ขั้น 2 เลือกขนาด")?.items.filter(i => i.price) ?? [];
+  const exact = sizes.filter(i => q.replace(/[\s-]/g,"").includes(i.name.replace(/[\s-]/g,"")));
+  const prices = (exact.length ? exact : sizes).map(i => i.name + " " + i.price).join(" · ") || item.price;
+  return `ราคาสั่งทาง Facebook สำหรับ${productLabel(item.name)} ${prices} ครับผม`;
+}
+
+export function priceListText(category: ImageSet, fb = false): string {
   return [
-    "💰 ราคาสั่งตรงทาง LINE (1 ชุด = หน้า + หลัง)",
+    fb ? "💰 ราคาสั่งทาง Facebook (1 ชุด = หน้า + หลัง)" : "💰 ราคาสั่งตรงทาง LINE (1 ชุด = หน้า + หลัง)",
     ...category.items.map((i) => `🔺 ${productLabel(i.name)}  ${i.price}`),
     "",
     `🚚 ค่าส่ง SPX ${SHIPPING.default}.- · ซื้อคู่${TAX_CAR.name} ส่งฟรี · ป้ายภาษีรถยนต์อย่างเดียว ค่าส่ง ${SHIPPING.taxOnly}.- · ป้ายภาษีมอเตอร์ไซค์ ส่งฟรี`,

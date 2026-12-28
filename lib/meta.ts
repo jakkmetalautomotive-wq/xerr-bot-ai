@@ -5,6 +5,8 @@
 import crypto from "node:crypto";
 import type { webhook } from "@line/bot-sdk";
 import type { LinePort, OutMessage } from "./bot.ts";
+import { CATEGORY_SET } from "./images.ts";
+import { frameQuestions } from "./frame-faq.ts";
 import { messengerProductPhoto } from "./messenger-product-photo.ts";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
@@ -165,6 +167,10 @@ function toCard(parts: ReturnType<typeof bubbleParts>, messenger = false): MetaC
   const [title = "XERR AUTOTEAM", ...rest] = parts.texts.map(forMeta);
   const buttons = parts.actions.map(toButton).filter((b): b is MetaButton => b !== null).slice(0, 3);
   const choice = parts.actions.find((action) => action.type === "message")?.text;
+  if (messenger && choice?.endsWith(`: อะคริลิค (${CATEGORY_SET})`)) {
+    for (const text of frameQuestions.slice(0, 3 - buttons.length))
+      buttons.push({ type: "postback", title: text, payload: TX + text });
+  }
   if (messenger && choice) parts = { ...parts, image: messengerProductPhoto(choice) ?? parts.image };
   return { title: cut(title, 80), ...(rest.length ? { subtitle: cut(rest.join(" · "), 80) } : {}), ...(parts.image ? { image_url: parts.image } : {}), ...(buttons.length ? { buttons } : {}) };
 }
