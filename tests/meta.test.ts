@@ -140,7 +140,7 @@ test("FB plain order and FAQ buttons, Facebook prices and no review ad", async (
     if(body.message) calls.push(body.message);
     return new Response("{}");
   }) as typeof fetch);
-  const deps = { line, reviewPromo:true, adminUserId:"UADMIN",getFaq:async()=>"faq", getImageSets:async()=>[...sets,{name:"อะคริลิค ขั้น 1 เลือกสี",items:[{order:1,name:"สีดำ มีเส้นขอบ",price:"399.-",image:"https://x/color.jpg",detail:"ราคา 399 บาท"}]}] };
+  const deps = { line, adminUserId:"UADMIN",getFaq:async()=>"faq", getImageSets:async()=>[...sets,{name:"อะคริลิค ขั้น 1 เลือกสี",items:[{order:1,name:"สีดำ มีเส้นขอบ",price:"399.-",image:"https://x/color.jpg",detail:"ราคา 399 บาท"}]}] };
   async function ask(data: object){
     calls.length=0;
     const [e]=toLineEvents(fbBody([{sender:{id:"111"},recipient:{id:"PAGE1"},...data}]));

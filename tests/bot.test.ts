@@ -642,3 +642,19 @@ test("LINE: แจ้งแอดมินมีปุ่ม 🤫 บอทเ�
   await handleEvent(msgEvent({ type: "text", text: "ราคาเท่าไหร่ครับ" }), deps);
   assert.equal(asks, 2, "กด ▶️ แล้วตอบต่อ");
 });
+
+test("LINE and Messenger omit old review offers from FAQ and AI replies", async () => {
+  for (const id of ["UTEST50", "fb:TEST50"]) {
+    const { line, sent } = fakeLine();
+    const offer = "ส่งรูปรีวิวรับส่วนลด 50 บาท";
+    let seen = "";
+    await handleEvent(msgEvent({type:"text",text:"ขอรายละเอียดสิทธิพิเศษครับ"},id), {
+      line, getFaq:async()=>offer+"\nสินค้า", getImageSets:async()=>[],
+      ask:async faq=>{ seen=faq; return {reply:offer,needsAdmin:false,adminNote:""}; }
+    });
+    assert.match(seen,/สินค้า/);
+    assert.doesNotMatch(seen,/ส่วนลด 50/);
+    assert.match(JSON.stringify(sent),/ขอตรวจสอบรายละเอียด/);
+    assert.doesNotMatch(JSON.stringify(sent),/ส่วนลด 50/);
+  }
+});

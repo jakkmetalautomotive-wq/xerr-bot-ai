@@ -61,28 +61,27 @@ test("แอดมินกด ✅ / ❌ → อัปเดตสถานะ�
   assert.equal(logged.length, before);
 });
 
-test("ลูกค้าทักครั้งแรก → ต่อท้ายคำตอบด้วยโปรรีวิว 50.- (ครั้งเดียว) · มีปุ่มด่วน → แทรกก่อนปุ่ม · แอดมินไม่ได้", async () => {
-  const { MENU, REVIEW_PROMO } = await import("../lib/shop.ts");
+test("ลูกค้าทักครั้งแรก → ไม่มีโปรรีวิวและยังมีปุ่มด่วน", async () => {
+  const { MENU } = await import("../lib/shop.ts");
   const { memoryStore } = await import("../lib/state.ts");
   const sent: any[] = [];
   const line: LinePort = { reply: async (to, texts) => void sent.push({ to, texts }), push: async () => {}, showLoading: async () => {}, displayName: async () => "" };
-  const deps = { line, adminUserId: "UADMIN", reviewPromo: true, state: memoryStore(), getImageSets: async () => sampleSets(), ask: async () => { throw new Error("ไม่ควรเรียก AI"); } };
+  const deps = { line, adminUserId: "UADMIN", state: memoryStore(), getImageSets: async () => sampleSets(), ask: async () => { throw new Error("ไม่ควรเรียก AI"); } };
   const msg = (text: string, userId = "UNEW") => ({ type: "message", source: { type: "user", userId }, replyToken: "rt", message: { type: "text", text } }) as any;
 
   await handleEvent(msg(MENU.promo), deps); // ข้อความสุดท้ายมีปุ่มด่วน "🛒 สั่งซื้อ"
   const first = sent.at(-1).texts;
-  assert.equal(first.length, 2);
-  assert.equal(first[0], REVIEW_PROMO);
-  assert.match(REVIEW_PROMO, /ส่งรูปหรือคลิปรีวิว.*ส่วนลด 50\.- ทันที/);
-  assert.ok(first[1].quickReply);
+  assert.equal(first.length, 1);
+  assert.ok(first[0].quickReply);
+  assert.doesNotMatch(first[0].text, /ส่วนลด 50|ส่งรูปก่อน/);
 
   await handleEvent(msg(MENU.design), deps); // ทักรอบสอง → ไม่ส่งซ้ำ
-  assert.ok(!sent.at(-1).texts.includes(REVIEW_PROMO));
+  assert.doesNotMatch(JSON.stringify(sent.at(-1).texts), /ส่วนลด 50/);
   await handleEvent(msg(MENU.design, "UADMIN"), deps); // แอดมินทดสอบเอง → ไม่ส่ง
-  assert.ok(!sent.at(-1).texts.includes(REVIEW_PROMO));
+  assert.doesNotMatch(JSON.stringify(sent.at(-1).texts), /ส่วนลด 50/);
 });
 
-test("แอดมินกด ✅ → การ์ดยืนยันถึงลูกค้า: เลขพัสดุหลัง 2 ทุ่ม + เตือนรีวิว + ปุ่ม 📦 ขอเลขพัสดุ", async () => {
+test("แอดมินกด ✅ → การ์ดยืนยันถึงลูกค้า: เลขพัสดุหลัง 2 ทุ่ม ไม่มีโปรรีวิว + ปุ่ม 📦 ขอเลขพัสดุ", async () => {
   const pushed: any[] = [];
   const line: LinePort = { reply: async () => {}, push: async (to, texts) => void pushed.push({ to, texts }), showLoading: async () => {}, displayName: async () => "" };
   await handleEvent({
@@ -93,7 +92,7 @@ test("แอดมินกด ✅ → การ์ดยืนยันถึ�
   const texts = card.contents.body.contents.map((c: any) => c.text ?? "").join("\n");
   assert.match(texts, /ได้รับยอดชำระ 309\.- แล้วครับ ✅ ออเดอร์ XR-AB12/);
   assert.match(texts, /เลขพัสดุเช็คได้หลัง 20:00 น\./);
-  assert.match(texts, /อย่าลืมรีวิว.*ส่วนลด 50\.- ในออเดอร์ถัดไป/);
+  assert.doesNotMatch(texts, /อย่าลืมรีวิว|ส่วนลด 50/);
   const btn = card.contents.footer.contents[0];
   assert.equal(btn.contents[0].text, "📦 ขอเลขพัสดุ");
   assert.deepEqual(JSON.parse(btn.action.data), { k: "trk", c: "XR-AB12" });

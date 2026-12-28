@@ -48,7 +48,6 @@ export async function POST(req: Request) {
     adminUserId: process.env.ADMIN_LINE_USER_ID,
     paymentInfo: paymentInfo(),
     orderSecret: process.env.LINE_CHANNEL_SECRET, // เซ็นลิงก์สลิป/ใบปะหน้า (แบบฟอร์มที่อยู่ใช้ได้เฉพาะ LINE → ลูกค้า FB/IG พิมพ์ที่อยู่ในแชท)
-    reviewPromo: true,
   };
   const jobs = events.map((e) =>
     e.kind === "human"

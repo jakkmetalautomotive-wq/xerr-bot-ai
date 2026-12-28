@@ -8,7 +8,7 @@ import {
   CATEGORY_SET, INSTALL_SET, REVIEW_SET, type FlexOut, type ImageSet,
 } from "./images.ts";
 import { frameFaq } from "./frame-faq.ts";
-import { DEFAULT_REPLY, ERROR_REPLY, IMAGE_REPLY, MENU, SHIPPING, TAX_CAR, DESIGN_TEXT, adminNotice, bangkokClock, promoText, cannedAnswer, REVIEW_PROMO, REVIEW_REMINDER } from "./shop.ts";
+import { DEFAULT_REPLY, ERROR_REPLY, IMAGE_REPLY, MENU, SHIPPING, TAX_CAR, DESIGN_TEXT, adminNotice, bangkokClock, promoText, cannedAnswer } from "./shop.ts";
 import {
   priceOrder, newOrderCode, signOrder, orderSummaryText, taxUpsellMessage, addressButtonMessage, paidConfirmMessage,
   decodePostback, encodePostback, parseAddressSent, productLabel, isTaxOnly, isMetaUser, slipConfirmMessage, withoutTtb, copyAccountMessage, bankAccountsMessage, orderFormUrl, type PricedOrder,
@@ -44,12 +44,10 @@ export interface BotDeps {
   orderSecret?: string;
   // บันทึกสถานะออเดอร์ลงชีท (ทดสอบสลับเป็นตัวปลอมได้)
   logOrder?: (event: OrderLogEvent) => Promise<boolean>;
-  // ต่อท้ายคำตอบแรกของลูกค้าแต่ละคนด้วยโปรรีวิว (เปิดใน webhook จริง)
-  reviewPromo?: boolean;
   // เลขพัสดุในชีทออเดอร์ (ทดสอบสลับเป็นตัวปลอมได้)
   setTracking?: (code: string, tracking: string) => Promise<boolean>;
   getTracking?: (code: string) => Promise<TrackingInfo | null>;
-  // ความจำถาวร (ช่วงพัก/โปรรีวิว) · ไม่ใส่ = Upstash ถ้าตั้งไว้ ไม่งั้นหน่วยความจำชั่วคราว
+  // ความจำถาวร (ช่วงพัก) · ไม่ใส่ = Upstash ถ้าตั้งไว้ ไม่งั้นหน่วยความจำชั่วคราว
   state?: StateStore;
   // รูปรีวิวลูกค้า (ใส่ในเทสต์) · ไม่ใส่ = อ่านจาก Drive ผ่าน Apps Script
   getReviewPhotos?: () => Promise<ReviewPhoto[]>;
@@ -168,12 +166,6 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
 
   const question = msg.type === "text" ? msg.text : msg.type === "sticker" ? STICKER : null;
   if (!question) return; // ตำแหน่งที่ตั้ง / เสียง ฯลฯ — ปล่อยให้แอดมินดูเอง
-
-  // ลูกค้าทักครั้งแรกของเดือน → ต่อท้ายคำตอบด้วยโปรรีวิว (ช่วงพักไม่ส่ง)
-  if (!userId.startsWith("fb:") && deps.reviewPromo && isCustomer && !muted && (await state.get(greetKey(userId))) === null) {
-    await state.set(greetKey(userId), "1", GREET_SECONDS);
-    deps = withReviewPromo(deps);
-  }
 
   if (!muted) await deps.line.showLoading(userId).catch(() => {});
 
@@ -305,7 +297,8 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
 
   let answer: BotAnswer;
   try {
-    const knowledge = await faqPromise;
+    const reviewOffer = (s: string) => /รีวิว|ส่งรูป|ส่งคลิป|ส่งภาพ|review/i.test(s) && /(?:ส่วนลด|รับคืน|ลด|คืนเงิน|คูปอง|โปร|รับ)\s*(?:฿\s*)?50(?!\d|%)|(?:รีวิว|review)\s*(?:รับ|แลก)?\s*50\s*(?:บาท|\.-|฿)/.test(s);
+    const knowledge = (await faqPromise).split("\n").filter(line => !reviewOffer(line)).join("\n");
     const scoped = fb ? [
       knowledge.split("\n").filter(line => !marketplace.test(line)).join("\n"),
       "ตอบราคาเฉพาะที่ขายบน Facebook จากการ์ดร้านด้านล่างเท่านั้น ไม่อ้างราคาจากแพลตฟอร์มอื่นหรือยอดที่ลูกค้าพิมพ์ หากไม่มีข้อมูลให้ส่งต่อแอดมิน",
@@ -313,7 +306,9 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
     ].join("\n") : knowledge;
     answer = await (deps.ask ?? defaultAsk)(scoped, question, userId, sets.map((s) => s.name));
     const money = /฿\s*\d|\d\s*(?:บาท|บ\.|\.\s*-)|ราคา[^\n]{0,25}\d{2,}/;
-    if (fb && ((marketplace.test(answer.reply) && /\d|ราคา|บาท|฿/.test(answer.reply)) ||
+    if (reviewOffer(answer.reply)) {
+      answer = {reply:"แอดมินขอตรวจสอบรายละเอียดให้ก่อนนะครับ", needsAdmin:true, adminNote:question};
+    } else if (fb && ((marketplace.test(answer.reply) && /\d|ราคา|บาท|฿/.test(answer.reply)) ||
         (money.test(answer.reply) && (marketplace.test(question) || !/ค่าส่ง|ค่าจัดส่ง/.test(answer.reply) || /ราคา|\d{3,}/.test(answer.reply))))) {
       const quote = !answer.needsAdmin && !choice && (facebookQuote(question, sets) ?? fbPrices());
       answer = quote ? {reply:quote, needsAdmin:false, adminNote:""}
@@ -559,7 +554,7 @@ function defaultAsk(faq: string, question: string, userId: string, imageSets: st
 }
 
 // ตอบด้วย reply token ก่อน (ฟรี) ถ้าไม่ได้ค่อย push
-// ความจำถาวร (lib/state.ts): โปรรีวิวส่งครั้งเดียวต่อลูกค้าต่อ 30 วัน · ช่วงพักหลังส่งเรื่องให้แอดมิน 10 นาที
+// ความจำถาวร (lib/state.ts): ช่วงพักหลังส่งเรื่องให้แอดมิน 10 นาที
 export const MUTE_SECONDS = 10 * 60;
 // แอดมินกด 🤫 เอง = ตั้งใจคุยกับลูกค้า → พักนานกว่า (กด ▶️ เลิกพักก่อนได้)
 export const ADMIN_MUTE_SECONDS = 30 * 60;
@@ -569,9 +564,7 @@ function muteButtons(customerId: string) {
   const btn = (label: string, on: 0 | 1) => ({ type: "action", action: { type: "postback", label, data: encodePostback({ k: "mute", u: customerId, on }), displayText: label } });
   return { items: [btn(`🤫 บอทเงียบ ${ADMIN_MUTE_SECONDS / 60} นาที`, 1), btn("▶️ บอทตอบต่อ", 0)] };
 }
-const GREET_SECONDS = 30 * 24 * 60 * 60;
 const muteKey = (userId: string) => `mute:${userId}`;
-const greetKey = (userId: string) => `greet:${userId}`;
 
 // ออเดอร์ล่าสุดที่ส่งสรุปยอดไป (รอสลิป) · ออเดอร์ที่แอดมินยืนยันรับเงินแล้ว
 const OPEN_ORDER_SECONDS = 3 * 24 * 60 * 60;
@@ -643,27 +636,6 @@ const aiSaw = (read: PhotoRead | null) => {
   const bits = [read.product && productLabel(read.product), read.color, read.note].filter(Boolean);
   return bits.length ? ` (AI ดูรูปแล้ว: ${bits.join(" · ")})` : "";
 };
-
-// แทรก REVIEW_PROMO ในคำตอบครั้งแรก (ครั้งเดียว) · ข้อความสุดท้ายมีปุ่มด่วน → แทรกก่อน (ปุ่มด่วนแสดงใต้ข้อความสุดท้ายเท่านั้น)
-// LINE ส่งได้ไม่เกิน 5 ข้อความต่อครั้ง → เต็มแล้วข้ามไป
-function withReviewPromo(deps: BotDeps): BotDeps {
-  let done = false;
-  const add = (messages: OutMessage[]): OutMessage[] => {
-    if (done || messages.length >= 5) return messages;
-    done = true;
-    const last = messages[messages.length - 1];
-    const hasQuickReply = typeof last === "object" && last !== null && "quickReply" in last;
-    return hasQuickReply ? [...messages.slice(0, -1), REVIEW_PROMO, last] : [...messages, REVIEW_PROMO];
-  };
-  return {
-    ...deps,
-    line: {
-      ...deps.line,
-      reply: (token, messages) => deps.line.reply(token, add(messages)),
-      push: (to, messages) => deps.line.push(to, to === deps.adminUserId ? messages : add(messages)),
-    },
-  };
-}
 
 async function send(deps: BotDeps, replyToken: string, userId: string, messages: OutMessage[]) {
   try {

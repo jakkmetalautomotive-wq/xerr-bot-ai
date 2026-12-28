@@ -268,7 +268,7 @@ test("ปุ่มเมนู 🎉 โปรโมชั่น / 🎨 ออก
   const promo = a.sent[0].texts[0];
   assert.match(promo.text, /ลดสูงสุด 40%/);
   assert.match(promo.text, /กรอบป้ายภาษี พรบ\. รถยนต์ 69\.- ส่งฟรีทั้งออเดอร์/);
-  assert.match(promo.text, /ส่วนลด 50\.-/);
+  assert.doesNotMatch(promo.text, /ส่วนลด 50\.-/);
   assert.equal(promo.quickReply.items[0].action.text, MENU.order);
   const b = fakeLine();
   await handleEvent(msgEvent(MENU.design), { line: b.line, getImageSets: async () => sampleSets(), ask: noAsk });

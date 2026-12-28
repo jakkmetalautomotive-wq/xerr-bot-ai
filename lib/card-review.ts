@@ -75,7 +75,7 @@ export function cardReview(store=db,transport:typeof fetch=fetch){
    return res
   }
   try{
-   await handleEvent(event.event,{...deps,line:metaPort(undefined,wrapped),state:memoryStore(),reviewPromo:false,adminUserId:undefined,logOrder:async()=>false})
+   await handleEvent(event.event,{...deps,line:metaPort(undefined,wrapped),state:memoryStore(),adminUserId:undefined,logOrder:async()=>false})
   }catch{await log('Check session','Response incomplete')}
  }
  async function extract(body:MetaWebhookBody,deps:BotDeps){

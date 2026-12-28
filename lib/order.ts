@@ -3,7 +3,7 @@
 import crypto from "node:crypto";
 import { bankAccounts } from "./promptpay.ts";
 import { stepOf, CATEGORY_SET, CARD_THEME, baseUrl, type ImageSet } from "./images.ts";
-import { SHIPPING, TAX_CAR, REVIEW_REMINDER } from "./shop.ts";
+import { SHIPPING, TAX_CAR } from "./shop.ts";
 
 // u = ลูกค้า Facebook/Instagram (fb:/ig:) — แบบฟอร์มเว็บไม่มี LINE Login → ลายเซ็นออเดอร์ยืนยันว่าเป็นลูกค้าคนนี้
 export type OrderDraft = { code: string; product: string; picks: string[]; tax: boolean; u?: string };
@@ -263,7 +263,6 @@ export function paidConfirmMessage(code: string, total: number) {
           { type: "text", text: lines[1], color: t.title, size: "sm", wrap: true },
           { type: "separator", color: "#333333" },
           { type: "text", text: TRACKING_READY_TEXT, color: t.accent, size: "sm", weight: "bold", wrap: true },
-          { type: "text", text: REVIEW_REMINDER, color: t.muted, size: "sm", wrap: true },
         ],
       },
       footer: {
