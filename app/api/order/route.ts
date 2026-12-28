@@ -6,7 +6,7 @@ import { line } from "@/lib/line.ts";
 import { metaPort, routedPort } from "@/lib/meta.ts";
 import { getTracking, logOrder, newOrderEvent } from "@/lib/orderlog.ts";
 import { getLabel, labelFromOrder, saveLabel } from "@/lib/label.ts";
-import { addressAdminMessages, addressChanged, addressReplies, markSlip, orderStage } from "@/lib/order-stage.ts";
+import { addressAdminMessages, addressChanged, addressReplies, markLabelSent, markSlip, orderStage } from "@/lib/order-stage.ts";
 import { readSlipUpload, saveSlipImage, uploadedSlipMessage } from "@/lib/slip-upload.ts";
 import { defaultState } from "@/lib/state.ts";
 
@@ -83,14 +83,24 @@ export async function POST(req: Request) {
   if (slip) await markSlip(defaultState, order.code);
 
   // เก็บที่อยู่ไว้ทำใบปะหน้า (ส่งให้แอดมินตอนกด ✅ ได้รับเงินแล้ว + ให้ลูกค้าเช็คความถูกต้อง)
-  await saveLabel(defaultState, label).catch((err) => console.error("[order] เก็บข้อมูลใบปะหน้าไม่สำเร็จ:", err));
+  const stored = await saveLabel(defaultState, label).then(() => true).catch((err) => {
+    console.error("[order] เก็บข้อมูลใบปะหน้าไม่สำเร็จ:", err);
+    return false;
+  });
 
   // อ่านขั้นหลังเก็บที่อยู่ → แอดมินกด ✅ พร้อมกันพอดี อย่างน้อยฝั่งหนึ่งได้ใบปะหน้าแน่นอน
   const stage = await orderStage(defaultState, order.code);
 
   const adminId = process.env.ADMIN_LINE_USER_ID;
   if (adminId) {
-    await line.push(adminId, addressAdminMessages(stage, order, addr.value, user.name ?? "", user.sub, secret, edited, slipImage)).catch((err) => console.error("[order] แจ้งแอดมินไม่สำเร็จ:", err));
+    const messages = addressAdminMessages(stage, order, addr.value, user.name ?? "", user.sub, stored ? secret : "", edited, slipImage);
+    if (!stored) messages.unshift("⚠️ บันทึกใบปะหน้าไม่สำเร็จ กรุณาตรวจที่อยู่ในการ์ดก่อนจัดส่ง");
+    try {
+      await line.push(adminId, messages);
+      if (stored && secret && stage === "slip" && user.sub.startsWith("fb:")) {
+        await markLabelSent(defaultState, order.code).catch(() => {});
+      }
+    } catch (err) { console.error("[order] แจ้งแอดมินไม่สำเร็จ:", err); }
   } else {
     console.warn(`[order] ยังไม่ได้ตั้ง ADMIN_LINE_USER_ID — ออเดอร์ ${order.code}:\n${orderLines(order)}\n${JSON.stringify(addr.value)}`);
   }

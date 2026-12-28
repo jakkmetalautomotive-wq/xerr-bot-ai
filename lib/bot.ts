@@ -17,7 +17,7 @@ import { promptPayEnabled, promptPayImageMessage } from "./promptpay.ts";
 import { slipImageMessage } from "./slip.ts";
 import { fetchCustomerImage, readPhoto, type PhotoRead } from "./vision.ts";
 import { defaultState, type StateStore } from "./state.ts";
-import { addressReplies, clearSlip, isPaid, labelMessage, markPaid, markSlip, parseLabelRequest } from "./order-stage.ts";
+import { addressReplies, clearSlip, isPaid, labelMessage, labelSent, markPaid, markSlip, parseLabelRequest } from "./order-stage.ts";
 import { parseReviewQuery, pickReviews, reviewMessages, toReviewPhotos, loadReviewFiles, reviewOrderCard, soldPhotos, isSold, askedDesign, type ReviewPhoto } from "./reviews.ts";
 import { logOrder, statusEvent, ORDER_STATUS, setTracking, getTracking, parseTrackingLines, type OrderLogEvent, type TrackingInfo } from "./orderlog.ts";
 
@@ -434,7 +434,9 @@ async function handlePostback(event: webhook.PostbackEvent, userId: string, deps
       const logged = await log(statusEvent(pb.c, ORDER_STATUS.paid));
       // ใบปะหน้า: ที่อยู่ที่ลูกค้ากรอกไว้ → ลิงก์หน้าพิมพ์ ส่งต่อให้พนักงานได้เลย
       // ยังไม่กรอกที่อยู่ → ใบปะหน้าส่งตามมาเองตอนลูกค้ากรอก (app/api/order)
-      const labelMsg = (await labelMessage(st, pb.c, deps.orderSecret))
+      const labelMsg = pb.u.startsWith("fb:") && await labelSent(st, pb.c)
+        ? `🔵 Facebook · ใบปะหน้าอยู่ด้านบน พิมพ์ ${pb.c} เพื่อขออีกครั้งได้ครับ`
+        : (await labelMessage(st, pb.c, deps.orderSecret))
         ?? `🖨️ ลูกค้ายังไม่ได้กรอกแบบฟอร์มที่อยู่ของ ${pb.c} — กรอกเมื่อไหร่ บอทส่งใบปะหน้าให้ทันทีครับ (ถ้าลูกค้าพิมพ์ที่อยู่ในแชทแทน ให้ดูในแชทนะครับ)`;
       await deps.line.reply(replyToken, [`✅ ยืนยันออเดอร์ ${pb.c} แล้ว · แจ้งลูกค้าแล้ว${logged ? " · ลงชีทแล้ว" : ""}`, labelMsg]);
     } else {

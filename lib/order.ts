@@ -417,7 +417,7 @@ const adminDetails = (o: PricedOrder, a: Address, customerName: string, userId: 
 
 // ลูกค้ากรอกที่อยู่หลังแอดมินยืนยันเงินแล้ว → ข้อความธรรมดา ไม่มีปุ่มยืนยันซ้ำ
 export function adminAddressText(o: PricedOrder, a: Address, customerName: string, userId: string): string {
-  return [`📦 ออเดอร์ ${o.code} — ลูกค้ากรอกที่อยู่แล้ว (ยืนยันรับเงินไปแล้ว ✅)`, ...adminDetails(o, a, customerName, userId)].join("\n");
+  return [`${userId.startsWith("fb:") ? "🔵 Facebook · " : ""}📦 ออเดอร์ ${o.code} — ลูกค้ากรอกที่อยู่แล้ว (ยืนยันรับเงินไปแล้ว ✅)`, ...adminDetails(o, a, customerName, userId)].join("\n");
 }
 
 // ลูกค้าที่มีออเดอร์ค้างส่งสลิปมา → การ์ดถึงแอดมินพร้อมปุ่มเดียวกัน (กดยืนยันจากใต้รูปสลิปได้เลย)
@@ -436,9 +436,13 @@ function confirmCard(text: string, altText: string, code: string, total: number,
   });
   return {
     type: "flex" as const,
-    altText,
+    altText: userId.startsWith("fb:") ? "🔵 Facebook · " + altText : altText,
     contents: {
       type: "bubble",
+      ...(userId.startsWith("fb:") ? { header: {
+        type: "box", layout: "vertical", backgroundColor: "#114BA6", paddingAll: "lg",
+        contents: [{ type: "text", text: "🔵 Facebook · รอตรวจยอด", weight: "bold", color: "#FFFFFF", wrap: true }],
+      }} : {}),
       body: { type: "box", layout: "vertical", contents: [{ type: "text", text, wrap: true, size: "sm" }] },
       footer: { type: "box", layout: "horizontal", spacing: "sm", contents: [btn("✅ ได้รับเงินแล้ว", "ok", "#06C755"), btn("❌ ยอดไม่ตรง", "bad", "#D32F2F")] },
     },

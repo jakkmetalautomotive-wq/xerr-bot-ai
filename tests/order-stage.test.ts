@@ -216,3 +216,28 @@ test("การ์ดแจ้งที่อยู่: ข้อความใ
   const v = validateAddress({ ...ADDR, address: "82/267 ซอยเอกชัย 10 กรุงเทพมหานคร เขตจอมทอง 10150", zip: "10150" });
   assert.ok(v.ok && v.value.address === "82/267 ซอยเอกชัย 10 กรุงเทพมหานคร เขตจอมทอง");
 });
+
+test("Facebook label with slip before payment, no premature LINE label or duplicate on approval", async () => {
+  const s = setup();
+  const o = await order(s);
+  const fb = "fb:1234";
+  const [card, link] = addressAdminMessages("slip", o, ADDR, "", fb, "secret") as any[];
+  assert.match(card.altText, /^🔵 Facebook/);
+  assert.match(card.contents.header.contents[0].text, /รอตรวจยอด/);
+  assert.match(link, /รอตรวจยอด/);
+  assert.match(link, /api\/label\?t=/);
+  assert.equal(addressAdminMessages("slip", o, ADDR, "", "U1", "secret").length, 1);
+  assert.equal(addressAdminMessages("wait", o, ADDR, "", fb, "secret").length, 1);
+  assert.equal(addressAdminMessages("slip", o, ADDR, "", fb, "").length, 1);
+  const { markLabelSent, isPaid } = await import("../lib/order-stage.ts");
+  await markLabelSent(s.state, o.code);
+  assert.equal(await isPaid(s.state,o.code),false);
+  const replies:any[] = [];
+  await handleEvent({type:"postback", source:{type:"user",userId:"UADMIN"},replyToken:"rt",
+    postback:{data:card.contents.footer.contents[0].action.data}} as any,
+    {state:s.state,adminUserId:"UADMIN",logOrder:async()=>true,line:{
+      push:async id=>{assert.equal(id,fb)},reply:async (_,m)=>{replies.push(...m)},
+      showLoading:async()=>{},displayName:async()=>""}});
+  assert.match(replies.join(" "), /ใบปะหน้าอยู่ด้านบน/);
+  assert.doesNotMatch(replies.join(" "), /api\/label/);
+});

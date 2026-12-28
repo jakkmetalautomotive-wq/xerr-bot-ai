@@ -1,6 +1,6 @@
 // ออเดอร์อยู่ขั้นไหน: รอสลิป → ได้สลิปแล้ว (รอแอดมินเช็คยอด) → แอดมินยืนยันรับเงินแล้ว
 // ลูกค้าทำสลับลำดับได้ (ส่งสลิปก่อนกรอกที่อยู่) → ข้อความหลังกรอกที่อยู่ต้องไม่ขอสลิปซ้ำ
-// และใบปะหน้าต้องออกให้แอดมินเมื่อครบทั้งที่อยู่ + ยืนยันสลิป ไม่ว่าอะไรมาก่อน
+// Facebook ส่งใบปะหน้าเมื่อมีที่อยู่และสลิป ส่วน LINE รอยืนยันยอด
 import { adminAddressText, adminOrderMessage, type Address, type PricedOrder } from "./order.ts";
 import { addressCheckMessage, getLabel, labelReadyText, labelUrl, type LabelData } from "./label.ts";
 import type { uploadedSlipMessage } from "./slip-upload.ts";
@@ -47,9 +47,16 @@ export function addressAdminMessages(stage: OrderStage, o: PricedOrder, a: Addre
   const warn = edited ? [`✏️ ลูกค้าแก้ที่อยู่ออเดอร์ ${o.code} — ถ้าพิมพ์ใบปะหน้าเดิมไปแล้ว ให้ทิ้งแล้วใช้ใบใหม่นะครับ`] : [];
   // แนบสลิปในแบบฟอร์ม → รูปสลิป + การ์ดออเดอร์ (มีปุ่ม ✅/❌) มาพร้อมกัน
   const pic = slipImage ? [slipImage] : [];
-  if (stage !== "paid") return [...warn, ...pic, adminOrderMessage(o, a, customerName, userId, stage === "slip")];
+  if (stage !== "paid") {
+    const early = stage === "slip" && userId.startsWith("fb:") && secret;
+    return [...warn, ...pic, adminOrderMessage(o, a, customerName, userId, stage === "slip"),
+      ...(early ? [`🔵 Facebook · ใบปะหน้า ${o.code}\n⏳ รอตรวจยอด กรุณายืนยันเงินเข้าก่อนจัดส่ง\n${labelUrl(o.code, secret)}`] : [])];
+  }
   return [...warn, ...pic, adminAddressText(o, a, customerName, userId), ...(secret ? [labelReadyText(o.code, a.name, labelUrl(o.code, secret))] : [])];
 }
+
+export const markLabelSent = (state: StateStore, code: string) => state.set("labelSent:" + code, "1", STAGE_SECONDS);
+export const labelSent = async (state: StateStore, code: string) => (await state.get("labelSent:" + code).catch(() => null)) === "1";
 
 // ข้อความใบปะหน้าถึงแอดมิน (null = ลูกค้ายังไม่กรอกแบบฟอร์มที่อยู่)
 export async function labelMessage(state: StateStore, code: string, secret = ""): Promise<string | null> {
