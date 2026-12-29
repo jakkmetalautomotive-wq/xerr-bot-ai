@@ -25,3 +25,16 @@ if (bad.length) {
   process.exit(1);
 }
 console.log(`✓ check-build: อีโมจิปกติ (${files.length} ไฟล์)`);
+
+if (process.env.VERCEL_ENV === "production") {
+  const { MESSENGER_PROFILE_PAYLOAD: profile } = await import("../lib/messenger-welcome.ts");
+  const headers = { Authorization: "Bearer " + process.env.META_PAGE_ACCESS_TOKEN, "Content-Type": "application/json" };
+  const url = "https://graph.facebook.com/v21.0/me/messenger_profile";
+  const save = await fetch(url, { method: "POST", headers, body: JSON.stringify(profile) });
+  const result = await save.json();
+  if (!save.ok || result.result !== "success") throw new Error("Messenger profile update failed: " + (result.error?.code ?? save.status));
+  const check = await fetch(url + "?fields=get_started,persistent_menu,greeting", { headers });
+  const data = (await check.json()).data ?? [];
+  if (!data.some(x => x.get_started?.payload === profile.get_started.payload) ||
+      !data.some(x => x.persistent_menu?.some(m => m.call_to_actions?.[0]?.payload === profile.get_started.payload))) throw new Error("Messenger profile readback failed");
+}
