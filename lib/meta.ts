@@ -51,7 +51,8 @@ export function toLineEvents(body: MetaWebhookBody): MetaEvent[] {
     for (const m of entry.messaging ?? []) {
       // ข้อความที่ร้านส่งออกไป (echo) · Messenger: ไม่มีป้ายบอท = แอดมินตอบเอง → บอทพักกับลูกค้าคนนั้น
       if (m.message?.is_echo) {
-        if (channel === "fb" && m.message.metadata !== BOT_METADATA) out.push({ kind: "human", userId: `fb:${m.recipient.id}` });
+        const ownApp = String(m.message.app_id) === (process.env.META_APP_ID || "1915474199442920");
+        if (channel === "fb" && !ownApp && m.message.metadata !== BOT_METADATA) out.push({ kind: "human", userId: `fb:${m.recipient.id}` });
         continue;
       }
       if (m.sender.id === entry.id) continue; // บัญชีร้านเอง

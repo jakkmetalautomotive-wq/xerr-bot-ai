@@ -198,7 +198,8 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
   // ช่วงพัก (แอดมินคุยอยู่ / ส่งเรื่องให้แอดมินแล้ว): ตอบเฉพาะ "การกดปุ่ม" — กดการ์ด หรือปุ่มเมนูแบบมีอีโมจิ (ข้อความตรงตัวจาก Rich Menu)
   // ข้อความที่ลูกค้าพิมพ์เอง (รวม "ราคา" "กันน้ำไหม" ชื่อรุ่นรถ) → เงียบ ให้แอดมินตอบ (จักรแจ้ง 23 พ.ย. 2026: บอทแย่งตอบ)
   // ยกเว้นข้างบน: ส่งรูปแล้วพิมพ์ "มีแบบนี้ไหม" (จับคู่กับรูปที่เพิ่งส่ง)
-  if (muted && !choice && !Object.values(MENU).includes(question.trim())) {
+  const fbPriceSize = fb && /^(?:💰\s*)?ราคา\s*และ\s*ขนาดสินค้า$/.test(question.trim());
+  if (muted && !choice && !fbPriceSize && !Object.values(MENU).includes(question.trim())) {
     console.log(`[bot] พักตอบ ${userId.slice(0, 8)}… (แอดมินคุยอยู่ / ส่งเรื่องให้แอดมินแล้ว)`);
     return;
   }
@@ -218,7 +219,7 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
   const fbPrices = () => category?.items.some(i => i.price)
     ? priceListText({ ...category, items: category.items.filter(i => i.price) }, true)
     : null;
-  if (fb && /^ราคา\s*และ\s*ขนาดสินค้า$/.test(question.trim())) {
+  if (fbPriceSize) {
     const sizeReply = frameFaq("ขนาดและเส้นคาดกลาง") ?? [];
     const priceText = category ? priceListText(category, true) : null;
     const out: OutMessage[] = [

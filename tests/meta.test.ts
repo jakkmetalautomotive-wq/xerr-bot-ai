@@ -30,6 +30,7 @@ test("ข้อความเข้า: พิมพ์ / ปุ่มที่
     { sender: { id: "111" }, recipient: { id: "PAGE1" }, postback: { title: "🛒 สั่งลายนี้", payload: 'PB:{"k":"rv","f":"plain"}' } },
     { sender: { id: "111" }, recipient: { id: "PAGE1" }, message: { mid: "m3", attachments: [{ type: "image", payload: { url: "https://cdn.fb/x.jpg" } }] } },
     { sender: { id: "PAGE1" }, recipient: { id: "111" }, message: { mid: "m4", text: "แอดมินตอบเอง", is_echo: true } },
+    { sender: { id: "PAGE1" }, recipient: { id: "111" }, message: { mid: "own", is_echo: true, app_id: 1915474199442920 } },
     { sender: { id: "PAGE1" }, recipient: { id: "111" }, message: { mid: "m5", text: "บอทตอบ", is_echo: true, metadata: BOT_METADATA } },
   ]));
   const e = events.map((x) => (x.kind === "line" ? (x.event as any) : x));
