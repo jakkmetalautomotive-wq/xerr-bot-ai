@@ -259,7 +259,7 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
   // ปุ่มเมนูที่ตอบด้วยการ์ดลิงก์ (กดแล้วเปิดคลิป / หน้ารีวิว)
   const linkMenus: [text: string, setName: string, intro: string][] = [
     [MENU.install, INSTALL_SET, "เลือกรุ่นที่ต้องการดูวิธีติดตั้งได้เลยครับ 😊 กดปุ่มใต้การ์ดเพื่อเปิดคลิปใน YouTube"],
-    [MENU.review, REVIEW_SET, "รีวิวจากลูกค้าจริงครับ 😊 กดปุ่มใต้การ์ดเพื่อดูรีวิวแต่ละรุ่นได้เลย"],
+    [MENU.review, REVIEW_SET, "รีวิวจากลูกค้าจริงครับ 😊 กดปุ่มใต้การ์ดเพื่อดูรีวิวแต่ละรุ่นได้เลย" + (fb ? " หรือพิมพ์ชื่อรุ่นหรือยี่ห้อรถมาได้เลยครับ" : "")],
   ];
   for (const [text, setName, intro] of linkMenus) {
     const linkSet = sets.find((s) => s.name === setName);
@@ -277,7 +277,7 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
 
   // ลูกค้าขอดูรีวิว / รูปติดจริง ตามรุ่นรถ หรือแบบกรอบ → การ์ดรูปรีวิวจาก Drive (ไม่ต้องรอ AI · ช่วงพักก็ยังตอบ)
   if (!choice) {
-    const rq = parseReviewQuery(question);
+    const rq = parseReviewQuery(question, fb);
     if (rq) {
       const all = await (deps.getReviewPhotos ?? (async () => toReviewPhotos(await loadReviewFiles(state))))().catch(() => []);
       const photos = soldPhotos(sets, all); // ไม่ส่งรูปลายที่ร้านไม่ได้ขาย
@@ -558,7 +558,9 @@ function facebookQuote(q: string, sets: ImageSet[]) {
 export function priceListText(category: ImageSet, fb = false): string {
   return [
     fb ? "💰 ราคาสั่งทาง Facebook (1 ชุด = หน้า + หลัง)" : "💰 ราคาสั่งตรงทาง LINE (1 ชุด = หน้า + หลัง)",
-    ...category.items.map((i) => `🔺 ${productLabel(i.name)}  ${i.price}`),
+    ...category.items.map((i) => fb && i.name === "อะคริลิค"
+      ? "🔺 กรอบป้ายอะคริลิค\n• สั้น-สั้น 399 บาท\n• สั้น-ยาว 419 บาท\n• ยาว-ยาว 419 บาท"
+      : `🔺 ${productLabel(i.name)}  ${i.price}`),
     "",
     `🚚 ค่าส่ง SPX ${SHIPPING.default}.- · ซื้อคู่${TAX_CAR.name} ส่งฟรี · ป้ายภาษีรถยนต์อย่างเดียว ค่าส่ง ${SHIPPING.taxOnly}.- · ป้ายภาษีมอเตอร์ไซค์ ส่งฟรี`,
     "กด \"🛒 สั่งซื้อ\" เพื่อเลือกแบบได้เลยครับ 😊",

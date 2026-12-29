@@ -235,8 +235,15 @@ const INTENT = /รีวิว|review|รูปติด|ติดจริง|
 const PHOTO_WORD = /รีวิว|review|รูป|ภาพ|ตัวอย่าง/i;
 const PRICE_WORD = /ราคา|เท่าไหร่|เท่าไร|กี่บาท|ค่าส่ง|โปร/;
 
-export function parseReviewQuery(text: string): ReviewQuery | null {
-  if (!INTENT.test(text)) return null;
+export function parseReviewQuery(text: string, allowVehicleName = false): ReviewQuery | null {
+  if (!INTENT.test(text)) {
+    if (!allowVehicleName) return null;
+    const name = norm(text.replace(/(?:ครับผม|ครับ|ค่ะ|คะ)\s*$/, ""));
+    const model = ALIAS_LIST.find(([alias, full]) => alias === name || norm(full) === name);
+    if (model) return { model: model[1] };
+    const brand = BRAND_LIST.find(([alias, full]) => alias === name || norm(full) === name);
+    return brand ? { brand: brand[1] } : null;
+  }
   if (PRICE_WORD.test(text) && !PHOTO_WORD.test(text)) return null; // "ขอดูราคา Fortuner" = ถามราคา ไม่ใช่ขอรีวิว
   const t = norm(text);
   const q: ReviewQuery = {};
