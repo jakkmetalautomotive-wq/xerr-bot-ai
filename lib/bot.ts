@@ -8,6 +8,7 @@ import {
   CATEGORY_SET, INSTALL_SET, REVIEW_SET, type FlexOut, type ImageSet,
 } from "./images.ts";
 import { frameFaq } from "./frame-faq.ts";
+import { WELCOME_POSTBACK, isMessengerWelcomeTrigger, messengerWelcomeMessages } from "./messenger-welcome.ts";
 import { DEFAULT_REPLY, ERROR_REPLY, IMAGE_REPLY, MENU, SHIPPING, TAX_CAR, DESIGN_TEXT, adminNotice, bangkokClock, promoText, cannedAnswer } from "./shop.ts";
 import {
   priceOrder, newOrderCode, signOrder, orderSummaryText, taxUpsellMessage, addressButtonMessage, paidConfirmMessage,
@@ -203,6 +204,11 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
   }
 
   // ปุ่ม Rich Menu ที่ตอบได้ด้วยโค้ด
+  if (fb && isMessengerWelcomeTrigger(question)) {
+    await send(deps, replyToken, userId, messengerWelcomeMessages());
+    addTurn(userId, question, "[ส่งการ์ดเริ่มต้น (เมนูหลัก XERR) ให้ลูกค้าเลือกแล้ว]");
+    return;
+  }
   const category = sets.find((s) => s.name === CATEGORY_SET);
   if ((isMenu(question, MENU.order) || (fb && question.trim() === "สั่งซื้อสินค้า")) && category) {
     await send(deps, replyToken, userId, ["เลือกประเภทกรอบป้ายได้เลยครับ 😊", buildCarousel(category)]);
@@ -212,6 +218,19 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
   const fbPrices = () => category?.items.some(i => i.price)
     ? priceListText({ ...category, items: category.items.filter(i => i.price) }, true)
     : null;
+  if (fb && /^ราคา\s*และ\s*ขนาดสินค้า$/.test(question.trim())) {
+    const sizeReply = frameFaq("ขนาดและเส้นคาดกลาง") ?? [];
+    const priceText = category ? priceListText(category, true) : null;
+    const out: OutMessage[] = [
+      ...(priceText ? [priceText] : []),
+      ...sizeReply,
+    ];
+    if (out.length) {
+      await send(deps, replyToken, userId, out);
+      addTurn(userId, question, priceText ?? String(sizeReply[0] ?? ""));
+      return;
+    }
+  }
   if (fb && !choice && asksMarketPrice(question) && fbPrices()) {
     const text = facebookQuote(question, sets) ?? fbPrices()!;
     await send(deps, replyToken, userId, [text]);
@@ -352,6 +371,11 @@ export async function handleEvent(event: webhook.Event, deps: BotDeps): Promise<
 // ปุ่ม: ลูกค้าตอบเรื่องป้ายภาษี → ส่งสรุปยอด · แอดมินกดยืนยัน/ยอดไม่ตรง → แจ้งลูกค้า
 async function handlePostback(event: webhook.PostbackEvent, userId: string, deps: BotDeps) {
   const replyToken = event.replyToken!;
+  if (userId.startsWith("fb:") && event.postback.data === WELCOME_POSTBACK) {
+    await send(deps, replyToken, userId, messengerWelcomeMessages());
+    addTurn(userId, "เริ่มต้นใช้งาน", "[ส่งการ์ดเริ่มต้น (เมนูหลัก XERR) ให้ลูกค้าเลือกแล้ว]");
+    return;
+  }
   const pb = decodePostback(event.postback.data);
   if (!pb) return;
 

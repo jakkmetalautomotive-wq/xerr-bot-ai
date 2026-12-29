@@ -202,3 +202,61 @@ test("Messenger uses the shop size card even if marketplace prices enter the que
   }
   assert.equal(aiCalls,1);
 });
+
+import { MESSENGER_PROFILE_PAYLOAD, WELCOME_POSTBACK } from "../lib/messenger-welcome.ts";
+
+test("Messenger Welcome Card: Get Started + คำทักทาย ส่งการ์ด 2 ใบ ปุ่มครบ 6 โหมดและกดทำงานต่อได้จริง", async () => {
+  const calls: any[] = [];
+  const line = metaPort("TEST", (async (_u: string, init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    if (body.message) calls.push(body.message);
+    return new Response("{}");
+  }) as typeof fetch);
+  const deps = { line, adminUserId: "UADMIN", getFaq: async () => "faq", getImageSets: async () => sampleSets() };
+
+  // 1) กด Get Started (PB:xerr_welcome_v1)
+  const [startEvt] = toLineEvents(fbBody([{ sender: { id: "301" }, recipient: { id: "PAGE1" }, postback: { payload: MESSENGER_PROFILE_PAYLOAD.get_started.payload } }]));
+  await handleEvent((startEvt as any).event, deps);
+  assert.equal(calls.length, 2);
+  assert.match(calls[0].text, /ยินดีต้อนรับสู่ XERR AUTOTEAM/);
+  const cards = calls[1].attachment.payload.elements;
+  assert.equal(cards.length, 2);
+  assert.match(cards[0].image_url, /welcome-card-a\.png$/);
+  assert.match(cards[1].image_url, /welcome-card-b\.png$/);
+  assert.equal(cards[0].buttons.length, 3);
+  assert.equal(cards[1].buttons.length, 3);
+  assert.deepEqual(cards[0].buttons.map((b: any) => b.title), ["🛒 สั่งซื้อสินค้า", "🎉 โปรโมชั่น", "💰 ราคาและขนาดสินค้า"]);
+  assert.deepEqual(cards[1].buttons.map((b: any) => b.title), ["⭐ รีวิวสินค้า", "🔧 วิธีติดตั้ง", "💬 ติดต่อแอดมิน"]);
+  for (const card of cards) {
+    for (const btn of card.buttons) {
+      assert.ok(btn.title.length <= 20, `ปุ่มยาวเกิน 20 ตัวอักษร: ${btn.title}`);
+    }
+  }
+
+  // 2) พิมพ์ "สวัสดีครับ" → ได้การ์ดเริ่มต้นเหมือนกัน
+  calls.length = 0;
+  const [hiEvt] = toLineEvents(fbBody([{ sender: { id: "302" }, recipient: { id: "PAGE1" }, message: { mid: "hi1", text: "สวัสดีครับ" } }]));
+  await handleEvent((hiEvt as any).event, deps);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].attachment.payload.elements.length, 2);
+
+  // 3) กดปุ่ม "💰 ราคาและขนาดสินค้า" บนการ์ดใบที่ 1 → ได้ราคา Facebook + ข้อความขนาด + รูป size-reference.jpg
+  calls.length = 0;
+  const priceSizeBtn = cards[0].buttons[2];
+  const [sizeEvt] = toLineEvents(fbBody([{ sender: { id: "302" }, recipient: { id: "PAGE1" }, postback: { title: priceSizeBtn.title, payload: priceSizeBtn.payload } }]));
+  await handleEvent((sizeEvt as any).event, deps);
+  assert.match(calls[0].text, /Facebook/);
+  assert.match(calls[1].text, /39\.5/);
+  assert.match(calls[2].attachment.payload.url, /size-reference\.jpg$/);
+
+  // 4) กดปุ่ม "🎉 โปรโมชั่น" → แปลง "ทาง LINE" เป็น "ทางแชท" บน Messenger
+  calls.length = 0;
+  const promoBtn = cards[0].buttons[1];
+  const [promoEvt] = toLineEvents(fbBody([{ sender: { id: "302" }, recipient: { id: "PAGE1" }, postback: { title: promoBtn.title, payload: promoBtn.payload } }]));
+  await handleEvent((promoEvt as any).event, deps);
+  assert.match(calls[0].text, /โปรโมชั่น/);
+  assert.doesNotMatch(calls[0].text, /ทาง LINE/);
+
+  // 5) Persistent Menu ปุ่มแรกเชื่อมกลับการ์ดเริ่มต้น
+  assert.equal(MESSENGER_PROFILE_PAYLOAD.persistent_menu[0].call_to_actions[0].payload, `PB:${WELCOME_POSTBACK}`);
+});
